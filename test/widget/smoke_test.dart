@@ -129,6 +129,22 @@ void main() {
     expect(find.text('¥400.00'), findsWidgets);
   });
 
+  testWidgets('decimal point key enters "." not "dot"', (tester) async {
+    await pumpApp(tester);
+    await createTrip(tester, '小数点测试');
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+    await tapAmount(tester, '12');
+    await tester.tap(find.byKey(const ValueKey('key-dot')));
+    await tester.pump();
+    await tapAmount(tester, '5');
+
+    final display =
+        tester.widget<Text>(find.byKey(const ValueKey('amount-display')));
+    expect(display.data, '12.5');
+    expect(find.textContaining('dot'), findsNothing);
+  });
+
   testWidgets('quick entry 400 split 4 ways records my share 100',
       (tester) async {
     await pumpApp(tester);

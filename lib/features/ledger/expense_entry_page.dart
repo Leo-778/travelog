@@ -192,6 +192,8 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
             _entered = '';
           });
         }
+      case 'dot':
+        _append('.');
       default:
         _append(key);
     }
