@@ -1,0 +1,473 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:travelog/app/app.dart';
+import 'package:travelog/app/providers.dart';
+import 'package:travelog/data/rate_service.dart';
+import 'package:travelog/data/repositories/memory_repositories.dart';
+
+void main() {
+  Future<MemoryStore> pumpApp(WidgetTester tester) async {
+    // 手机尺寸视口：避免表单/底部弹层内容超出 800x600 默认测试窗口。
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    PackageInfo.setMockInitialValues(
+      appName: '旅账',
+      packageName: 'com.travelog.travelog',
+      version: '0.1.4',
+      buildNumber: '5',
+      buildSignature: '',
+      installerStore: null,
+    );
+
+    // widget 测试使用内存仓储（同 Web 原型），无需 SQLite/FFI。
+    final store = MemoryStore()..seedPresetCategories();
+    // 汇率服务用 MockClient：1 CNY = 20 JPY（无真实网络）
+    final rateService = ExchangeRateService(
+      client: MockClient((request) async => http.Response(
+            '{"result":"success","rates":{"JPY":20.0}}',
+            200,
+            headers: {'content-type': 'application/json'},
+          )),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          tripRepositoryProvider.overrideWithValue(MemoryTripRepository(store)),
+          expenseRepositoryProvider
+              .overrideWithValue(MemoryExpenseRepository(store)),
+          categoryRepositoryProvider
+              .overrideWithValue(MemoryCategoryRepository(store)),
+          exchangeRateRepositoryProvider
+              .overrideWithValue(MemoryExchangeRateRepository(store)),
+          rateServiceProvider.overrideWithValue(rateService),
+        ],
+        child: TravelogApp(router: createAppRouter()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return store;
+  }
+
+  /// 滚动到可见后再点击（finder 可能匹配多个，取第一个）。
+  Future<void> tapVisible(WidgetTester tester, Finder finder) async {
+    final target = finder.first;
+    await tester.ensureVisible(target);
+    await tester.pumpAndSettle();
+    await tester.tap(target);
+  }
+
+  /// 创建旅行并进入账本主页。
+  Future<void> createTrip(WidgetTester tester, String title) async {
+    await tester.tap(find.text('创建旅行'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, title);
+    await tapVisible(tester, find.text('创建并进入账本'));
+    await tester.pumpAndSettle();
+  }
+
+  /// 在自定义数字键盘上输入金额（逐字符）。
+  Future<void> tapAmount(WidgetTester tester, String amount) async {
+    for (final ch in amount.split('')) {
+      await tester.tap(find.byKey(ValueKey('key-$ch')));
+      await tester.pump();
+    }
+  }
+
+  /// 记一笔：键盘输入金额 → 分类 →（可选备注）→ 保存。
+  Future<void> addExpense(
+    WidgetTester tester,
+    String amount,
+    String category, {
+    String? note,
+  }) async {
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+    await tapAmount(tester, amount);
+    await tapVisible(tester, find.byKey(ValueKey('cat-$category')));
+    await tester.pump();
+    if (note != null) {
+      await tester.tap(find.byKey(const ValueKey('note-button')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, note);
+      await tester.tap(find.text('确定'));
+      await tester.pumpAndSettle();
+    }
+    await tapVisible(tester, find.byKey(const ValueKey('save-button')));
+    await tester.pumpAndSettle();
+    // 等 SnackBar 消失，避免遮挡下一次记账的键盘
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('boots to home with empty state', (tester) async {
+    await pumpApp(tester);
+    expect(find.text('旅账'), findsOneWidget);
+    expect(find.text('开始你的旅行账本'), findsOneWidget);
+  });
+
+  testWidgets('create trip -> enter ledger -> quick entry 400 solo',
+      (tester) async {
+    await pumpApp(tester);
+
+    await createTrip(tester, '东京漫游');
+
+    // 直达账本主页
+    expect(find.text('总花费'), findsOneWidget);
+    expect(find.text('还没有账目，点右下角 + 记一笔'), findsOneWidget);
+
+    await addExpense(tester, '400', '餐饮');
+
+    // 时间线出现这笔账（总览卡/日均/小计/账目行均显示该金额）
+    expect(find.text('餐饮'), findsWidgets);
+    expect(find.text('¥400.00'), findsWidgets);
+  });
+
+  testWidgets('quick entry 400 split 4 ways records my share 100',
+      (tester) async {
+    await pumpApp(tester);
+
+    await createTrip(tester, '分摊测试');
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+    await tapAmount(tester, '400');
+    await tapVisible(tester, find.byKey(const ValueKey('cat-餐饮')));
+    await tester.pump();
+
+    // 打开分摊 → 均摊 → 4 人
+    await tapVisible(tester, find.text('AA 分摊 · 我独付'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('均摊'));
+    await tester.pump();
+    // 默认 2 人 → 加到 4 人
+    await tester.tap(find.byIcon(Icons.add_circle_outline));
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.add_circle_outline));
+    await tester.pump();
+    await tapVisible(tester, find.text('确定'));
+    await tester.pumpAndSettle();
+
+    // 预览：记入我的账本 ¥100.00
+    expect(find.text('记入我的账本 ¥100.00'), findsOneWidget);
+
+    await tapVisible(tester, find.byKey(const ValueKey('save-button')));
+    await tester.pumpAndSettle();
+
+    // 时间线：总额 400 + 我 100
+    expect(find.text('¥400.00'), findsWidgets);
+    expect(find.text('我 ¥100.00'), findsOneWidget);
+  });
+
+  testWidgets('report page shows totals after entries', (tester) async {
+    await pumpApp(tester);
+
+    await createTrip(tester, '报告测试');
+    await addExpense(tester, '400', '餐饮', note: '晚饭');
+    await addExpense(tester, '600', '住宿', note: '酒店');
+
+    await tester.tap(find.byIcon(Icons.image_outlined));
+    await tester.pumpAndSettle();
+
+    expect(find.text('旅行报告'), findsOneWidget);
+    expect(find.text('总花费（我的份额）'), findsOneWidget);
+    expect(find.text('¥1000.00'), findsWidgets);
+    expect(find.text('晚饭'), findsOneWidget);
+  });
+
+  testWidgets('created trip appears on home after navigating back',
+      (tester) async {
+    await pumpApp(tester);
+
+    await createTrip(tester, '京都之行');
+
+    // 返回首页
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    // 首页必须显示刚创建的旅行（大卡片 + 列表各一次）
+    expect(find.text('京都之行'), findsWidgets);
+    expect(find.text('开始你的旅行账本'), findsNothing);
+  });
+
+  testWidgets('auto-fetches exchange rate when selecting foreign currency',
+      (tester) async {
+    await pumpApp(tester);
+
+    await createTrip(tester, '汇率测试');
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+    await tapAmount(tester, '1000');
+    await tapVisible(tester, find.byKey(const ValueKey('cat-餐饮')));
+    await tester.pump();
+
+    // 切到 JPY → 自动获取汇率（无感显示行）
+    await tester.tap(find.byTooltip('币种'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('JPY').last);
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('汇率 1 JPY = 0.05 CNY'), findsOneWidget);
+    expect(find.textContaining('✓'), findsNothing); // 无提示，无感
+
+    await tapVisible(tester, find.byKey(const ValueKey('save-button')));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+
+    // 时间线：¥1000 日元 ≈ ¥50.00
+    expect(find.textContaining('≈ ¥50.00'), findsOneWidget);
+  });
+
+  testWidgets('currency manager: remove and re-add currencies',
+      (tester) async {
+    await pumpApp(tester);
+
+    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('货币管理'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('日元 JPY'), findsOneWidget);
+    expect(find.text('人民币 CNY'), findsOneWidget);
+
+    // 删除日元
+    await tester.tap(find.byTooltip('删除 日元 JPY'));
+    await tester.pumpAndSettle();
+    expect(find.text('日元 JPY'), findsNothing);
+
+    // 人民币不可删（无删除按钮）
+    expect(find.byTooltip('删除 人民币 CNY'), findsNothing);
+
+    // 添加回来（全球币种库：先搜国家名再点）
+    await tester.tap(find.text('添加货币'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '日本');
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('日元 JPY').last);
+    await tester.pumpAndSettle();
+    expect(find.text('日元 JPY'), findsOneWidget);
+  });
+
+  testWidgets('settings hub links to categories and about', (tester) async {
+    await pumpApp(tester);
+
+    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await tester.pumpAndSettle();
+
+    // 正规入口式设置页：分组入口
+    expect(find.text('默认币种'), findsOneWidget);
+    expect(find.text('分类管理'), findsOneWidget);
+    expect(find.text('货币管理'), findsOneWidget);
+    expect(find.text('关于旅账'), findsOneWidget);
+
+    // 分类管理子页
+    await tester.tap(find.text('分类管理'));
+    await tester.pumpAndSettle();
+    expect(find.text('大交通'), findsOneWidget);
+    expect(find.text('景点与活动'), findsOneWidget);
+    expect(find.text('新分类'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    // 关于页：版本 + 更新记录
+    await tester.tap(find.text('关于旅账'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('版本 0.1.4'), findsOneWidget);
+    expect(find.text('更新记录'), findsOneWidget);
+    expect(find.text('v0.1.0'), findsOneWidget);
+    expect(find.text('当前'), findsOneWidget);
+  });
+
+  testWidgets('default currency picked by country search applies to new trip',
+      (tester) async {
+    await pumpApp(tester);
+
+    // 设置 → 默认币种 → 搜"新西兰" → 新西兰元
+    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('默认币种'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '新西兰');
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('新西兰元 NZD'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('默认使用 新西兰元 NZD'), findsOneWidget);
+
+    // 返回首页 → 新建旅行页显示默认币种
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('创建旅行'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('本币 新西兰元 NZD'), findsOneWidget);
+  });
+
+  testWidgets('category edit sheet changes subcategory icon and color',
+      (tester) async {
+    final store = await pumpApp(tester);
+
+    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('分类管理'));
+    await tester.pumpAndSettle();
+
+    // 展开 大交通，点"机票"打开编辑面板
+    await tester.tap(find.text('大交通'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('机票'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('编辑「机票」'), findsOneWidget);
+
+    // 更换图标为 🍜
+    await tester.tap(find.text('更换图标'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('icon-🍜')));
+    await tester.pump();
+    await tester.tap(find.text('确定'));
+    await tester.pumpAndSettle();
+
+    // 更换颜色为 #EF4444，保存
+    await tester.tap(find.byKey(const ValueKey('color-#EF4444')));
+    await tester.pump();
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+
+    final jipiao = store.categories.firstWhere((c) => c.name == '机票');
+    expect(jipiao.icon, '🍜');
+    expect(jipiao.color, '#EF4444');
+  });
+
+  testWidgets('ledger menu renames trip title', (tester) async {
+    await pumpApp(tester);
+    await createTrip(tester, '东京漫游');
+
+    await tester.tap(find.byTooltip('更多'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('修改名称'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, '关西之行');
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+
+    // 账本标题已更新
+    expect(find.text('关西之行'), findsOneWidget);
+
+    // 首页卡片同步更新
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('关西之行'), findsWidgets);
+  });
+
+  testWidgets('ledger menu archives and restores trip', (tester) async {
+    await pumpApp(tester);
+    await createTrip(tester, '归档测试');
+
+    await tester.tap(find.byTooltip('更多'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('归档（只读）'));
+    await tester.pumpAndSettle();
+
+    // 归档后只读：记账按钮消失
+    expect(find.byType(FloatingActionButton), findsNothing);
+
+    // 取消归档恢复
+    await tester.tap(find.byTooltip('更多'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('取消归档'));
+    await tester.pumpAndSettle();
+    expect(find.byType(FloatingActionButton), findsOneWidget);
+  });
+
+  testWidgets('ledger menu deletes trip back to home', (tester) async {
+    await pumpApp(tester);
+    await createTrip(tester, '删除测试');
+
+    await tester.tap(find.byTooltip('更多'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('删除旅行'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('删除'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('开始你的旅行账本'), findsOneWidget);
+  });
+
+  testWidgets('home groups trips under year-month header (iOS Notes style)',
+      (tester) async {
+    await pumpApp(tester);
+    await createTrip(tester, '本月旅行');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    final now = DateTime.now();
+    expect(find.text('${now.year}年${now.month}月'), findsOneWidget);
+    expect(find.text('本月旅行'), findsOneWidget);
+  });
+
+  testWidgets('stats tab shows summary and only categories with amount',
+      (tester) async {
+    await pumpApp(tester);
+    await createTrip(tester, '统计测试');
+    await addExpense(tester, '400', '餐饮', note: '晚饭');
+    await addExpense(tester, '600', '住宿', note: '酒店');
+
+    await tester.tap(find.text('统计'));
+    await tester.pumpAndSettle();
+
+    // 三块结构 + 亮点行
+    expect(find.textContaining('花最多'), findsWidgets);
+    expect(find.textContaining('单笔最高'), findsWidgets);
+    expect(find.text('分类占比'), findsOneWidget);
+    expect(find.text('每日趋势'), findsOneWidget);
+
+    // 有金额的类别显示
+    expect(find.text('餐饮'), findsWidgets);
+    expect(find.text('住宿'), findsWidgets);
+    // 金额为 0 的类别不显示
+    expect(find.text('大交通'), findsNothing);
+    expect(find.text('纪念品'), findsNothing);
+  });
+
+  testWidgets('stats category drilldown: subcategories + note fallback',
+      (tester) async {
+    await pumpApp(tester);
+    await createTrip(tester, '下钻测试');
+    // 直接记在大类「餐饮」上，带备注（无小类别）
+    await addExpense(tester, '400', '餐饮', note: '拉面');
+    // 记到小类别「正餐」
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+    await tapAmount(tester, '250');
+    await tapVisible(tester, find.byKey(const ValueKey('cat-餐饮')));
+    await tester.pump();
+    await tapVisible(tester, find.text('正餐'));
+    await tester.pump();
+    await tapVisible(tester, find.byKey(const ValueKey('save-button')));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('统计'));
+    await tester.pumpAndSettle();
+
+    // 展开前看不到备注
+    expect(find.text('拉面'), findsNothing);
+
+    // 点「餐饮」展开：有金额的小类别 + 无小类别账目（备注兜底）
+    await tester.tap(find.text('餐饮'));
+    await tester.pumpAndSettle();
+    expect(find.text('拉面'), findsOneWidget, reason: '无小类别 → 显示备注');
+    expect(find.text('正餐'), findsOneWidget, reason: '有金额的小类别合计行');
+    expect(find.text('小吃零食'), findsNothing, reason: '¥0 小类别不显示');
+
+    // 再点收起
+    await tester.tap(find.text('餐饮'));
+    await tester.pumpAndSettle();
+    expect(find.text('拉面'), findsNothing);
+  });
+}
