@@ -52,3 +52,6 @@ app.*.map.json
 
 # npm
 node_modules/
+
+# impeccable 设计工具运行时产物（critique/live/决策缓存）
+/.impeccable/

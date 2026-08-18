@@ -5,6 +5,7 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../app/theme.dart';
 import '../core/currencies.dart';
 
 /// 弹出币种选择。返回选中的 code，取消返回 null。
@@ -77,8 +78,7 @@ class _CurrencyPickerSheetState extends State<_CurrencyPickerSheet> {
                   prefixIcon: const Icon(Icons.search, size: 20),
                   isDense: true,
                   filled: true,
-                  fillColor: theme.colorScheme.surfaceContainerHighest
-                      .withValues(alpha: 0.5),
+                  fillColor: appColors(context).surface2,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide: BorderSide.none,
@@ -90,25 +90,63 @@ class _CurrencyPickerSheetState extends State<_CurrencyPickerSheet> {
             const SizedBox(height: 8),
             Expanded(
               child: results.isEmpty
-                  ? const Center(child: Text('没有匹配的货币'))
+                  ? Center(
+                      child: Text(
+                        '没有匹配的货币',
+                        style: TextStyle(color: appColors(context).ink3),
+                      ),
+                    )
                   : ListView.builder(
                       itemCount: results.length,
                       itemBuilder: (context, i) {
                         final c = results[i];
                         final countries = c.countries.join('、');
-                        return ListTile(
-                          title: Text(currencyLabel(c.code)),
-                          subtitle: countries.isEmpty
-                              ? null
-                              : Text(
-                                  countries,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 12),
-                                ),
-                          trailing: const Icon(Icons.chevron_right,
-                              size: 18, color: Colors.grey),
+                        return InkWell(
                           onTap: () => Navigator.of(context).pop(c.code),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 12,
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        currencyLabel(c.code),
+                                        style: const TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      if (countries.isNotEmpty)
+                                        Padding(
+                                          padding:
+                                              const EdgeInsets.only(top: 2),
+                                          child: Text(
+                                            countries,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              color: appColors(context).ink3,
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                                Icon(
+                                  Icons.chevron_right,
+                                  size: 18,
+                                  color: appColors(context).ink3,
+                                ),
+                              ],
+                            ),
+                          ),
                         );
                       },
                     ),

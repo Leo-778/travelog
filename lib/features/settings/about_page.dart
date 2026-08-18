@@ -4,6 +4,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../../app/theme.dart';
 import '../../core/changelog.dart';
 
 class AboutPage extends StatelessWidget {
@@ -21,7 +22,7 @@ class AboutPage extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(vertical: 24),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: appColors(context).surface,
               borderRadius: BorderRadius.circular(16),
             ),
             child: Column(
@@ -30,11 +31,7 @@ class AboutPage extends StatelessWidget {
                   width: 64,
                   height: 64,
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF00897B), Color(0xFF4DB6AC)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
+                    color: appColors(context).accentStrong,
                     borderRadius: BorderRadius.circular(18),
                   ),
                   child: const Icon(Icons.luggage, color: Colors.white, size: 32),
@@ -55,7 +52,7 @@ class AboutPage extends StatelessWidget {
                           : '版本 ${info.version}（${info.buildNumber}）',
                       style: TextStyle(
                         fontSize: 13,
-                        color: Colors.grey.shade600,
+                        color: appColors(context).ink3,
                       ),
                     );
                   },
@@ -64,7 +61,7 @@ class AboutPage extends StatelessWidget {
                 Text(
                   '一次旅行，一本独立的账',
                   style: theme.textTheme.bodySmall
-                      ?.copyWith(color: Colors.grey.shade500),
+                      ?.copyWith(color: appColors(context).ink3),
                 ),
               ],
             ),
@@ -97,7 +94,7 @@ class AboutPage extends StatelessWidget {
                         entry.date,
                         style: TextStyle(
                           fontSize: 11,
-                          color: Colors.grey.shade500,
+                          color: appColors(context).ink3,
                         ),
                       ),
                       if (entry.version == changelog.first.version)
@@ -106,14 +103,15 @@ class AboutPage extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 7, vertical: 2),
                           decoration: BoxDecoration(
-                            color: theme.colorScheme.primaryContainer,
+                            color: appColors(context).accentSoft,
                             borderRadius: BorderRadius.circular(999),
                           ),
                           child: Text(
                             '当前',
                             style: TextStyle(
                               fontSize: 10,
-                              color: theme.colorScheme.onPrimaryContainer,
+                              fontWeight: FontWeight.w700,
+                              color: appColors(context).accent,
                             ),
                           ),
                         ),
@@ -132,7 +130,7 @@ class AboutPage extends StatelessWidget {
                               width: 5,
                               height: 5,
                               decoration: BoxDecoration(
-                                color: Colors.grey.shade400,
+                                color: appColors(context).ink3,
                                 shape: BoxShape.circle,
                               ),
                             ),

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/providers.dart';
+import '../../app/theme.dart';
 import '../../core/currencies.dart';
 import '../../core/models.dart';
 
@@ -64,8 +65,7 @@ class _TripCreatePageState extends ConsumerState<TripCreatePage> {
               labelText: '旅行名称',
               hintText: '如：东京漫游',
               filled: true,
-              fillColor: theme.colorScheme.surfaceContainerHighest
-                  .withValues(alpha: 0.5),
+              fillColor: appColors(context).surface2,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
                 borderSide: BorderSide.none,
@@ -97,7 +97,7 @@ class _TripCreatePageState extends ConsumerState<TripCreatePage> {
               Text(
                 '本币 ${currencyLabel(baseCurrency)}',
                 style: theme.textTheme.bodySmall
-                    ?.copyWith(color: Colors.grey.shade600),
+                    ?.copyWith(color: appColors(context).ink3),
               ),
               TextButton(
                 style: TextButton.styleFrom(

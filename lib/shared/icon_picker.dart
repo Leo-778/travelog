@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../app/theme.dart';
 import '../core/icons.dart';
 import 'app_icon.dart';
 
@@ -28,7 +29,6 @@ class _IconPickerDialogState extends State<_IconPickerDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return AlertDialog(
       title: const Text('选择图标'),
       content: SizedBox(
@@ -48,10 +48,13 @@ class _IconPickerDialogState extends State<_IconPickerDialog> {
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(10),
                     color: _selected == emoji
-                        ? theme.colorScheme.primaryContainer
+                        ? appColors(context).accentSoft
                         : Colors.transparent,
                     border: _selected == emoji
-                        ? Border.all(color: theme.colorScheme.primary, width: 2)
+                        ? Border.all(
+                            color: appColors(context).accent,
+                            width: 1.5,
+                          )
                         : null,
                   ),
                   child: Center(child: AppIcon(emoji: emoji, size: 26)),

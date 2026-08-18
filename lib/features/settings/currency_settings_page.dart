@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
+import '../../app/theme.dart';
 import '../../core/currencies.dart';
 import '../../shared/currency_picker.dart';
 
@@ -36,9 +37,12 @@ class CurrencySettingsPage extends ConsumerWidget {
                       style: const TextStyle(fontSize: 12),
                     ),
               trailing: code == 'CNY'
-                  ? const Text(
+                  ? Text(
                       '默认保留',
-                      style: TextStyle(fontSize: 12, color: Colors.grey),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: appColors(context).ink3,
+                      ),
                     )
                   : IconButton(
                       tooltip: '删除 ${currencyLabel(code)}',

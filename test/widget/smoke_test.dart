@@ -72,12 +72,11 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// 在自定义数字键盘上输入金额（逐字符）。
+  /// 在金额输入框（系统键盘）中输入金额。
   Future<void> tapAmount(WidgetTester tester, String amount) async {
-    for (final ch in amount.split('')) {
-      await tester.tap(find.byKey(ValueKey('key-$ch')));
-      await tester.pump();
-    }
+    await tester.enterText(
+        find.byKey(const ValueKey('amount-input')), amount);
+    await tester.pump();
   }
 
   /// 记一笔：键盘输入金额 → 分类 →（可选备注）→ 保存。
@@ -109,7 +108,7 @@ void main() {
   testWidgets('boots to home with empty state', (tester) async {
     await pumpApp(tester);
     expect(find.text('旅账'), findsOneWidget);
-    expect(find.text('开始你的旅行账本'), findsOneWidget);
+    expect(find.text('第一次旅行，\n从一张空白账本开始'), findsOneWidget);
   });
 
   testWidgets('create trip -> enter ledger -> quick entry 400 solo',
@@ -119,7 +118,7 @@ void main() {
     await createTrip(tester, '东京漫游');
 
     // 直达账本主页
-    expect(find.text('总花费'), findsOneWidget);
+    expect(find.text('总花费 · 我的份额'), findsOneWidget);
     expect(find.text('还没有账目，点右下角 + 记一笔'), findsOneWidget);
 
     await addExpense(tester, '400', '餐饮');
@@ -127,22 +126,6 @@ void main() {
     // 时间线出现这笔账（总览卡/日均/小计/账目行均显示该金额）
     expect(find.text('餐饮'), findsWidgets);
     expect(find.text('¥400.00'), findsWidgets);
-  });
-
-  testWidgets('decimal point key enters "." not "dot"', (tester) async {
-    await pumpApp(tester);
-    await createTrip(tester, '小数点测试');
-    await tester.tap(find.byType(FloatingActionButton));
-    await tester.pumpAndSettle();
-    await tapAmount(tester, '12');
-    await tester.tap(find.byKey(const ValueKey('key-dot')));
-    await tester.pump();
-    await tapAmount(tester, '5');
-
-    final display =
-        tester.widget<Text>(find.byKey(const ValueKey('amount-display')));
-    expect(display.data, '12.5');
-    expect(find.textContaining('dot'), findsNothing);
   });
 
   testWidgets('quick entry 400 split 4 ways records my share 100',
@@ -191,8 +174,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('旅行报告'), findsOneWidget);
-    expect(find.text('总花费（我的份额）'), findsOneWidget);
-    expect(find.text('¥1000.00'), findsWidgets);
+    expect(find.textContaining('总花费（我的份额）'), findsOneWidget);
+    expect(find.text('¥1,000.00'), findsWidgets);
     expect(find.text('晚饭'), findsOneWidget);
   });
 
@@ -208,7 +191,7 @@ void main() {
 
     // 首页必须显示刚创建的旅行（大卡片 + 列表各一次）
     expect(find.text('京都之行'), findsWidgets);
-    expect(find.text('开始你的旅行账本'), findsNothing);
+    expect(find.text('第一次旅行，\n从一张空白账本开始'), findsNothing);
   });
 
   testWidgets('auto-fetches exchange rate when selecting foreign currency',
@@ -296,8 +279,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('版本 0.1.4'), findsOneWidget);
     expect(find.text('更新记录'), findsOneWidget);
-    expect(find.text('v0.1.0'), findsOneWidget);
+    expect(find.text('v0.2.0'), findsOneWidget); // 大版本重构置顶
     expect(find.text('当前'), findsOneWidget);
+    // 早期版本条目已滚出视口（懒加载），滚动到底部验证
+    await tester.scrollUntilVisible(find.text('v0.1.0'), 300);
+    expect(find.text('v0.1.0'), findsOneWidget);
   });
 
   testWidgets('default currency picked by country search applies to new trip',
@@ -410,7 +396,7 @@ void main() {
     await tester.tap(find.text('删除'));
     await tester.pumpAndSettle();
 
-    expect(find.text('开始你的旅行账本'), findsOneWidget);
+    expect(find.text('第一次旅行，\n从一张空白账本开始'), findsOneWidget);
   });
 
   testWidgets('home groups trips under year-month header (iOS Notes style)',

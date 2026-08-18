@@ -4,6 +4,7 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../../app/theme.dart';
 import '../../core/money_format.dart';
 import '../../core/models.dart';
 import '../../core/split.dart';
@@ -208,10 +209,15 @@ class _SplitSheetState extends State<_SplitSheet> {
                       flex: 2,
                       child: TextField(
                         controller: _customRows[i].nameController,
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           labelText: '成员名（可选）',
                           isDense: true,
-                          border: OutlineInputBorder(),
+                          filled: true,
+                          fillColor: appColors(context).surface2,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide.none,
+                          ),
                         ),
                       ),
                     ),
@@ -222,10 +228,15 @@ class _SplitSheetState extends State<_SplitSheet> {
                         controller: _customRows[i].amountController,
                         keyboardType:
                             const TextInputType.numberWithOptions(decimal: true),
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           prefixText: '¥ ',
                           isDense: true,
-                          border: OutlineInputBorder(),
+                          filled: true,
+                          fillColor: appColors(context).surface2,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide.none,
+                          ),
                         ),
                         onChanged: (_) => setState(() {}),
                       ),
@@ -250,8 +261,8 @@ class _SplitSheetState extends State<_SplitSheet> {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: theme.colorScheme.primaryContainer,
-              borderRadius: BorderRadius.circular(8),
+              color: appColors(context).accentSoft,
+              borderRadius: BorderRadius.circular(12),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -261,10 +272,10 @@ class _SplitSheetState extends State<_SplitSheet> {
                   myShare == null ? '金额超出总额' : formatMinor(myShare),
                   style: theme.textTheme.titleMedium?.copyWith(
                     color: valid
-                        ? theme.colorScheme.primary
+                        ? appColors(context).accent
                         : theme.colorScheme.error,
                     fontWeight: FontWeight.bold,
-                  ),
+                  ).tabular,
                 ),
               ],
             ),

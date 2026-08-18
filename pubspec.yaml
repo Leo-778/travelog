@@ -1,8 +1,8 @@
 name: travelog
 description: "旅账 — 一次旅行，一本独立的账。Local-first travel expense tracker."
 publish_to: 'none'
-# 版本规范：小更新 patch+1（0.1.4 → 0.1.5）；加功能 minor+1；构建号每次发布+1。
-version: 0.1.12+13
+# 版本规范：小更新 patch+1（0.1.4 → 0.1.5）；加功能 minor+1；大版本 UI 重构 minor+1；构建号每次发布+1。
+version: 0.2.0+14
 
 environment:
   sdk: ^3.10.4

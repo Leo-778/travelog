@@ -1,11 +1,13 @@
-/// 全屏记账页：自定义数字键盘（含累加）、分类彩色圆底网格。
-/// 替代系统键盘体验，对标专业记账 App 的录入流程。
+/// 全屏记账页：系统数字键盘 + 大等宽金额输入 + 分类橙点网格。
+/// 录入路径：金额 → 分类 → 保存（3 步内）；连加（累加）保留为按钮。
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
+import '../../app/theme.dart';
 import '../../core/currencies.dart';
 import '../../core/models.dart';
 import '../../shared/app_icon.dart';
@@ -39,6 +41,21 @@ Future<bool> showExpenseEntryPage(
   return saved == true;
 }
 
+/// 金额输入格式化：数字 + 一个小数点 + 最多两位小数，整数最多 9 位。
+class _AmountInputFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    var text = newValue.text.replaceAll(',', '');
+    if (text.isEmpty) return newValue.copyWith(text: '');
+    if (!RegExp(r'^\d*\.?\d{0,2}$').hasMatch(text)) return oldValue;
+    if (text.replaceAll('.', '').length > 9) return oldValue;
+    return newValue.copyWith(text: text);
+  }
+}
+
 class ExpenseEntryPage extends ConsumerStatefulWidget {
   const ExpenseEntryPage({
     super.key,
@@ -59,9 +76,7 @@ enum _RateStatus { hidden, loading, ready, failed }
 
 class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
   late final TextEditingController _noteController;
-
-  /// 当前输入串（如 '400'、'12.5'）
-  String _entered = '';
+  late final TextEditingController _amountController;
 
   /// 已累加金额（分），null 表示未使用累加
   int? _pendingMinor;
@@ -81,6 +96,9 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
     super.initState();
     final e = _initial;
     _noteController = TextEditingController(text: e?.note ?? '');
+    _amountController =
+        TextEditingController(text: e == null ? '' : formatMinor(e.amountMinor))
+          ..addListener(_onAmountChanged);
     _categoryId = e?.categoryId ?? ref.read(lastCategoryIdProvider);
     _currency = e?.currency ?? widget.baseCurrency;
     if (e != null && e.currency != widget.baseCurrency) {
@@ -96,20 +114,25 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
     _occurredAt = e == null
         ? DateTime.now()
         : e.occurredAtUtc.add(Duration(minutes: e.tzOffsetMinutes));
-    if (e != null) _entered = formatMinor(e.amountMinor);
+  }
+
+  void _onAmountChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
     _noteController.dispose();
+    _amountController.dispose();
     super.dispose();
   }
 
   // ---------- 金额逻辑 ----------
 
   int? get _currentMinor {
-    if (_entered.isEmpty) return 0;
-    final v = double.tryParse(_entered);
+    final text = _amountController.text.trim().replaceAll(',', '');
+    if (text.isEmpty) return 0;
+    final v = double.tryParse(text);
     if (v == null) return null;
     return (v * 100).round();
   }
@@ -154,49 +177,13 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
     }
   }
 
-  void _append(String s) {
+  void _accumulate() {
+    final cur = _currentMinor ?? 0;
+    if (cur <= 0) return;
     setState(() {
-      if (s == '.') {
-        if (_entered.contains('.')) return;
-        if (_entered.isEmpty) {
-          _entered = '0.';
-        } else {
-          _entered += '.';
-        }
-        return;
-      }
-      final dot = _entered.indexOf('.');
-      if (dot >= 0 && _entered.length - dot > 2) return; // 最多两位小数
-      if (_entered == '0' && s != '00') {
-        _entered = s;
-        return;
-      }
-      if (_entered.replaceAll('.', '').length >= 9) return; // 上限 9 位
-      _entered += s;
+      _pendingMinor = (_pendingMinor ?? 0) + cur;
+      _amountController.clear();
     });
-  }
-
-  void _press(String key) {
-    switch (key) {
-      case 'del':
-        setState(() {
-          if (_entered.isNotEmpty) {
-            _entered = _entered.substring(0, _entered.length - 1);
-          }
-        });
-      case 'plus':
-        final cur = _currentMinor ?? 0;
-        if (cur > 0) {
-          setState(() {
-            _pendingMinor = (_pendingMinor ?? 0) + cur;
-            _entered = '';
-          });
-        }
-      case 'dot':
-        _append('.');
-      default:
-        _append(key);
-    }
   }
 
   // ---------- 交互 ----------
@@ -393,16 +380,18 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final c = appColors(context);
     final myShare = _myShare;
+    final canSave = myShare != null && myShare > 0 && _categoryId != null;
 
     return Scaffold(
-      backgroundColor: theme.scaffoldBackgroundColor,
+      backgroundColor: c.paper,
       body: SafeArea(
         child: Column(
           children: [
             // 顶部
             Padding(
-              padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+              padding: const EdgeInsets.fromLTRB(8, 4, 12, 0),
               child: Row(
                 children: [
                   IconButton(
@@ -414,7 +403,7 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
                       _initial == null ? '记一笔' : '编辑账目',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.bold),
+                          ?.copyWith(fontWeight: FontWeight.w700),
                     ),
                   ),
                   _CurrencyButton(
@@ -424,76 +413,145 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
                 ],
               ),
             ),
+            // 金额 + 分类（系统键盘打开时滚动区自适应）
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // 金额显示
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 12),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _pendingMinor != null && _pendingMinor! > 0
-                                ? '已累加 ${formatMoney(_pendingMinor!, widget.baseCurrency)}，继续输入下一笔…'
-                                : '金额',
+                    // 金额读数块
+                    Text(
+                      '金额',
+                      style: TextStyle(fontSize: 12, color: c.ink3),
+                    ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Text(
+                          currencySymbols[_currency] ?? '$_currency ',
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w700,
+                            color: c.ink3,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextField(
+                            key: const ValueKey('amount-input'),
+                            controller: _amountController,
+                            autofocus: true,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            inputFormatters: [_AmountInputFormatter()],
                             style: TextStyle(
-                              fontSize: 12,
-                              color: Colors.grey.shade600,
+                              fontSize: 46,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.5,
+                              color: c.ink,
+                            ).tabular,
+                            decoration: const InputDecoration(
+                              hintText: '0.00',
+                              isDense: true,
+                              filled: false,
+                              border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              focusedBorder: InputBorder.none,
                             ),
                           ),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              Text(
-                                currencySymbols[_currency] ??
-                                    '$_currency ',
-                                style: theme.textTheme.headlineMedium
-                                    ?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: theme.colorScheme.primary,
-                                ),
-                              ),
-                              Expanded(
-                                child: Text(
-                                  _entered.isEmpty
-                                      ? '0.00'
-                                      : _entered,
-                                  key: const ValueKey('amount-display'),
-                                  style:
-                                      theme.textTheme.displayMedium?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    color: theme.colorScheme.primary,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          if (_split.mode != SplitMode.solo &&
-                              myShare != null)
-                            Text(
-                              '记入我的账本 ${formatMoney(myShare, widget.baseCurrency)}',
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: theme.colorScheme.primary,
-                                fontWeight: FontWeight.bold,
+                        ),
+                        if ((_currentMinor ?? 0) > 0)
+                          Padding(
+                            padding: const EdgeInsets.only(left: 8),
+                            child: TextButton.icon(
+                              onPressed: _accumulate,
+                              icon: const Icon(Icons.add, size: 18),
+                              label: const Text('累加'),
+                              style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                foregroundColor: c.accent,
                               ),
                             ),
+                          ),
+                      ],
+                    ),
+                    // 已累加：可点掉的 chip + 醒目合计（消除"显示 0.00 但金额已累加"的割裂）
+                    if (_pendingMinor != null && _pendingMinor! > 0) ...[
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Material(
+                            color: c.accentSoft,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(999),
+                              side: BorderSide(
+                                color: c.accent.withValues(alpha: 0.35),
+                              ),
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: () =>
+                                  setState(() => _pendingMinor = null),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 6,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      '已累加 ${formatMoney(_pendingMinor!, widget.baseCurrency)}',
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: c.accent,
+                                      ).tabular,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Icon(Icons.close, size: 14, color: c.accent),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Text(
+                            '合计 ${formatMoney(_amountMinor ?? 0, widget.baseCurrency)}',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: c.ink,
+                            ).tabular,
+                          ),
                         ],
                       ),
-                    ),
-                    const SizedBox(height: 12),
+                    ],
+                    if (_split.mode != SplitMode.solo && myShare != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          '记入我的账本 ${formatMoney(myShare, widget.baseCurrency)}',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: c.accent,
+                            fontWeight: FontWeight.w700,
+                          ).tabular,
+                        ),
+                      ),
+                    const SizedBox(height: 14),
                     // 分类
-                    Text('分类', style: theme.textTheme.titleSmall),
-                    const SizedBox(height: 8),
+                    Text(
+                      '分类',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: c.ink2,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
                     _CategoryGrid(
                       selectedCategoryId: _categoryId,
                       onSelected: (id) => setState(() => _categoryId = id),
@@ -503,58 +561,39 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
                     Row(
                       children: [
                         Expanded(
-                          child: OutlinedButton.icon(
+                          child: _GhostButton(
                             onPressed: _openSplit,
-                            icon: const Icon(Icons.group_outlined, size: 18),
-                            label: Text('AA 分摊 · $_splitSummary'),
-                            style: OutlinedButton.styleFrom(
-                              backgroundColor: Colors.white,
-                              padding:
-                                  const EdgeInsets.symmetric(vertical: 12),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
+                            icon: Icons.group_outlined,
+                            label: 'AA 分摊 · $_splitSummary',
                           ),
                         ),
                         const SizedBox(width: 8),
-                        OutlinedButton.icon(
+                        _GhostButton(
                           onPressed: _pickDate,
-                          icon: const Icon(Icons.event_outlined, size: 18),
-                          label: Text(_dateLabel),
-                          style: OutlinedButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(
-                                vertical: 12, horizontal: 12),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
+                          icon: Icons.event_outlined,
+                          label: _dateLabel,
                         ),
                         const SizedBox(width: 8),
-                        IconButton.outlined(
+                        _GhostIconButton(
                           key: const ValueKey('note-button'),
                           tooltip: '备注',
                           onPressed: _editNote,
-                          icon: Icon(
-                            Icons.edit_note,
-                            size: 20,
-                            color: _noteController.text.trim().isEmpty
-                                ? Colors.grey.shade600
-                                : theme.colorScheme.primary,
-                          ),
+                          icon: Icons.edit_note,
+                          active: _noteController.text.trim().isNotEmpty,
                         ),
                       ],
                     ),
-                    const SizedBox(height: 10),
                     // 外币汇率：无感显示（缓存/联网自动获取，不可手输）
                     if (_currency != widget.baseCurrency) ...[
+                      const SizedBox(height: 10),
                       Container(
                         width: double.infinity,
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 10),
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: c.surface2,
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Row(
@@ -572,7 +611,7 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
                                   fontSize: 12.5,
                                   color: _rateStatus == _RateStatus.failed
                                       ? theme.colorScheme.error
-                                      : Colors.grey.shade700,
+                                      : c.ink3,
                                 ),
                               ),
                             ),
@@ -580,33 +619,48 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
                               const SizedBox(
                                 width: 16,
                                 height: 16,
-                                child:
-                                    CircularProgressIndicator(strokeWidth: 2),
+                                child: CircularProgressIndicator(strokeWidth: 2),
                               )
                             else if (_rateStatus == _RateStatus.failed)
                               TextButton.icon(
-                                onPressed: () =>
-                                    _onCurrencyChanged(_currency),
+                                onPressed: () => _onCurrencyChanged(_currency),
                                 icon: const Icon(Icons.refresh, size: 16),
                                 label: const Text('重试'),
                               ),
                           ],
                         ),
                       ),
-                      const SizedBox(height: 10),
                     ],
-                    const SizedBox(height: 8),
                   ],
                 ),
               ),
             ),
-            // 数字键盘
-            _Keypad(
-              onKey: _press,
-              onSave: myShare != null && _categoryId != null && !_saving
-                  ? _save
-                  : null,
-              saving: _saving,
+            // 保存栏（系统键盘上方）
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 6, 20, 16),
+              child: FilledButton(
+                key: const ValueKey('save-button'),
+                onPressed: canSave && !_saving ? _save : null,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(54),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                child: _saving
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text(
+                        '保存',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+              ),
             ),
           ],
         ),
@@ -615,127 +669,95 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
   }
 }
 
-/// 自定义数字键盘：1-9 0 00 . ⌫ + 保存。
-class _Keypad extends StatelessWidget {
-  const _Keypad({
-    required this.onKey,
-    required this.onSave,
-    required this.saving,
+/// 幽灵按钮：发丝边框 + 文字（分摊/日期）。
+class _GhostButton extends StatelessWidget {
+  const _GhostButton({
+    required this.onPressed,
+    required this.icon,
+    required this.label,
   });
 
-  final ValueChanged<String> onKey;
-  final VoidCallback? onSave;
-  final bool saving;
+  final VoidCallback onPressed;
+  final IconData icon;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
-    final subtleColor = Theme.of(context)
-        .colorScheme
-        .surfaceContainerHighest
-        .withValues(alpha: 0.7);
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 12,
-            offset: const Offset(0, -4),
-          ),
-        ],
+    final c = appColors(context);
+    return Material(
+      color: c.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: c.line),
       ),
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _keyRow(['1', '2', '3', 'del'], subtleColor),
-          _keyRow(['4', '5', '6', 'plus'], subtleColor),
-          _keyRow(['7', '8', '9', '00'], subtleColor),
-          Row(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onPressed,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              _key('dot', subtleColor),
-              _key('0', subtleColor),
-              Expanded(
-                flex: 2,
-                child: Padding(
-                  padding: const EdgeInsets.all(4),
-                  child: FilledButton(
-                    key: const ValueKey('save-button'),
-                    onPressed: onSave,
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(52),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    child: saving
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text(
-                            '保存',
-                            style: TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
+              Icon(icon, size: 16, color: c.ink2),
+              const SizedBox(width: 5),
+              Flexible(
+                fit: FlexFit.loose,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: c.ink2,
                   ),
                 ),
               ),
             ],
           ),
-        ],
+        ),
       ),
     );
   }
+}
 
-  Widget _keyRow(List<String> keys, Color subtleColor) {
-    return Row(
-      children: [
-        for (final k in keys) _key(k, subtleColor),
-      ],
-    );
-  }
+/// 幽灵图标按钮（备注）。
+class _GhostIconButton extends StatelessWidget {
+  const _GhostIconButton({
+    super.key,
+    required this.tooltip,
+    required this.onPressed,
+    required this.icon,
+    required this.active,
+  });
 
-  Widget _key(String k, Color subtleColor) {
-    final isFnKey = k == 'plus' || k == 'del';
-    return Expanded(
-      child: Padding(
-        padding: const EdgeInsets.all(4),
-        child: Material(
-          color: isFnKey ? subtleColor : Colors.transparent,
-          borderRadius: BorderRadius.circular(14),
-          child: InkWell(
-            key: ValueKey('key-$k'),
-            borderRadius: BorderRadius.circular(14),
-            onTap: () => onKey(k),
-            child: SizedBox(
-              height: 56,
-              child: Center(
-                child: switch (k) {
-                  'del' => Icon(Icons.backspace_outlined,
-                      size: 22, color: Colors.grey.shade700),
-                  'plus' => Icon(Icons.add,
-                      size: 22, color: Colors.grey.shade700),
-                  'dot' => const Text(
-                      '.',
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  _ => Text(
-                      k,
-                      style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                },
-              ),
+  final String tooltip;
+  final VoidCallback onPressed;
+  final IconData icon;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = appColors(context);
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: c.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: active ? c.accent : c.line),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed,
+          child: SizedBox(
+            width: 46,
+            height: 44,
+            child: Icon(
+              icon,
+              size: 20,
+              color: active ? c.accent : c.ink2,
             ),
           ),
         ),
@@ -745,47 +767,99 @@ class _Keypad extends StatelessWidget {
 }
 
 /// 币种小按钮（中文显示，候选来自设置页启用的货币列表）。
+/// 弹出自定义底部选择面板（无原生 PopupMenu 外观）。
 class _CurrencyButton extends ConsumerWidget {
   const _CurrencyButton({required this.value, required this.onChanged});
 
   final String value;
   final ValueChanged<String> onChanged;
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final enabled = ref.watch(enabledCurrenciesProvider);
+  Future<void> _openSheet(BuildContext context, WidgetRef ref) async {
+    final c = appColors(context);
+    final enabled = ref.read(enabledCurrenciesProvider);
     final codes = enabled.contains(value)
         ? enabled
         : [value, ...enabled]; // 编辑旧账本时兜底当前币种
-    return PopupMenuButton<String>(
-      initialValue: value,
-      tooltip: '币种',
-      onSelected: onChanged,
-      itemBuilder: (context) => [
-        for (final c in codes)
-          PopupMenuItem(value: c, child: Text(currencyLabel(c))),
-      ],
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Row(
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(zhNameOf(value),
-                style: const TextStyle(fontWeight: FontWeight.w600)),
-            const SizedBox(width: 2),
-            const Icon(Icons.arrow_drop_down, size: 18),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 10),
+              child: Text(
+                '选择币种',
+                style: Theme.of(context)
+                    .textTheme
+                    .titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ),
+            for (final code in codes)
+              InkWell(
+                onTap: () => Navigator.of(context).pop(code),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          currencyLabel(code),
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      if (code == value)
+                        Icon(Icons.check, size: 20, color: c.accent),
+                    ],
+                  ),
+                ),
+              ),
+            const SizedBox(height: 12),
           ],
+        ),
+      ),
+    );
+    if (picked != null && picked != value) onChanged(picked);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = appColors(context);
+    return Tooltip(
+      message: '币种',
+      child: InkWell(
+        onTap: () => _openSheet(context, ref),
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: c.surface2,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                zhNameOf(value),
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(width: 2),
+              const Icon(Icons.arrow_drop_down, size: 18),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// 分类选择：一级分类 4 列彩色圆底图标网格 + 子分类 chips。
+/// 分类选择：一级分类 4 列圆底图标网格 + 子分类 pills。
 class _CategoryGrid extends ConsumerWidget {
   const _CategoryGrid({
     required this.selectedCategoryId,
@@ -813,8 +887,8 @@ class _CategoryGrid extends ConsumerWidget {
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: 10,
-          crossAxisSpacing: 10,
-          childAspectRatio: 0.95,
+          crossAxisSpacing: 8,
+          childAspectRatio: 1.0,
           children: [
             for (final top in tops)
               _CategoryButton(
@@ -826,20 +900,16 @@ class _CategoryGrid extends ConsumerWidget {
           ],
         ),
         if (children.isNotEmpty) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
           Wrap(
             spacing: 8,
             runSpacing: 4,
             children: [
               for (final child in children)
-                FilterChip(
-                  avatar: child.icon.isNotEmpty
-                      ? AppIcon(emoji: child.icon, size: 16)
-                      : null,
-                  label: Text(child.name),
+                _SubCategoryChip(
+                  category: child,
                   selected: selectedCategoryId == child.id,
-                  onSelected: (_) => onSelected(child.id),
-                  visualDensity: VisualDensity.compact,
+                  onTap: () => onSelected(child.id),
                 ),
             ],
           ),
@@ -863,39 +933,34 @@ class _CategoryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final color = _hexColor(category.color);
-    return Material(
-      color: selected
-          ? theme.colorScheme.primaryContainer
-          : Colors.white,
+    final c = appColors(context);
+    final raw = category.color.isEmpty
+        ? const Color(0xFF64748B)
+        : colorFromHex(category.color);
+    final tint = raw.withValues(alpha: 0.10);
+    return InkWell(
+      onTap: onTap,
       borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        decoration: BoxDecoration(
+          color: selected ? c.accentSoft : tint,
+          borderRadius: BorderRadius.circular(16),
+          border: selected
+              ? Border.all(color: c.accent, width: 1.5)
+              : null,
+        ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Container(
-              width: 46,
-              height: 46,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.15),
-                shape: BoxShape.circle,
-                border: selected
-                    ? Border.all(color: theme.colorScheme.primary, width: 2)
-                    : null,
-              ),
-              child: Center(
-                child: AppIcon(emoji: category.icon, size: 24),
-              ),
-            ),
+            AppIcon(emoji: category.icon, size: 26),
             const SizedBox(height: 6),
             Text(
               category.name,
               style: TextStyle(
                 fontSize: 11,
-                fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: selected ? c.accent : c.ink2,
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -905,11 +970,53 @@ class _CategoryButton extends StatelessWidget {
       ),
     );
   }
+}
 
-  Color _hexColor(String hex) {
-    var s = hex.replaceFirst('#', '');
-    if (s.isEmpty) return Colors.blueGrey;
-    if (s.length == 6) s = 'FF$s';
-    return Color(int.tryParse(s, radix: 16) ?? 0xFF607D8B);
+/// 子分类 pill：选中 = 橙边框 + 橙字。
+class _SubCategoryChip extends StatelessWidget {
+  const _SubCategoryChip({
+    required this.category,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final Category category;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = appColors(context);
+    return Material(
+      color: c.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(999),
+        side: BorderSide(color: selected ? c.accent : c.line),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (category.icon.isNotEmpty) ...[
+                AppIcon(emoji: category.icon, size: 14),
+                const SizedBox(width: 4),
+              ],
+              Text(
+                category.name,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: selected ? c.accent : c.ink2,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

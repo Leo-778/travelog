@@ -1,4 +1,5 @@
-/// 账本主页：总览卡 + 时间线/统计 Tab + 记账入口。
+/// 账本主页：总览读数块 + 时间线/统计 Tab + 记账入口。
+/// 设计：读数块（小标签 + 大等宽数字）+ 时间主线（今天橙点）。
 /// 右上角菜单：修改名称 / 导出 CSV / 归档 / 删除。
 /// 币种一律使用「设置 → 默认币种」。
 library;
@@ -12,6 +13,7 @@ import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../app/providers.dart';
+import '../../app/theme.dart';
 import '../../core/csv_export.dart';
 import '../../core/grouping.dart';
 import '../../core/models.dart';
@@ -58,43 +60,16 @@ class LedgerPage extends ConsumerWidget {
                   icon: const Icon(Icons.image_outlined),
                   onPressed: () => context.push('/trip/$tripId/report'),
                 ),
-                PopupMenuButton<String>(
+                IconButton(
                   tooltip: '更多',
-                  onSelected: (value) async {
-                    if (value == 'rename') {
-                      await _rename(context, ref, trip);
-                    } else if (value == 'csv') {
-                      await _exportCsv(context, ref, trip);
-                    } else if (value == 'archive') {
-                      await _toggleArchived(ref, trip);
-                    } else if (value == 'delete') {
-                      await _deleteTrip(context, ref, trip);
-                    }
-                  },
-                  itemBuilder: (context) => [
-                    const PopupMenuItem(
-                      value: 'rename',
-                      child: Text('修改名称'),
-                    ),
-                    const PopupMenuItem(
-                      value: 'csv',
-                      child: Text('导出 CSV（Excel 可打开）'),
-                    ),
-                    PopupMenuItem(
-                      value: 'archive',
-                      child: Text(trip.isArchived ? '取消归档' : '归档（只读）'),
-                    ),
-                    const PopupMenuItem(
-                      value: 'delete',
-                      child: Text('删除旅行'),
-                    ),
-                  ],
+                  icon: const Icon(Icons.more_vert),
+                  onPressed: () => _showActions(context, ref, trip),
                 ),
               ],
             ),
             body: Column(
               children: [
-                _OverviewCard(
+                _OverviewPanel(
                   trip: trip,
                   expenses: expenses,
                   baseCurrency: baseCurrency,
@@ -123,20 +98,72 @@ class LedgerPage extends ConsumerWidget {
             ),
             floatingActionButton: trip.isArchived
                 ? null
-                : FloatingActionButton(
-                    tooltip: '记一笔',
-                    onPressed: () => showExpenseEntryPage(
-                      context,
-                      ref,
-                      tripId: tripId,
-                      baseCurrency: baseCurrency,
-                    ),
-                    child: const Icon(Icons.add),
-                  ),
+                : _EntryFab(tripId: tripId, baseCurrency: baseCurrency),
           ),
         );
       },
     );
+  }
+
+  /// 自定义底部操作面板（替代原生 PopupMenuButton 下拉）。
+  Future<void> _showActions(BuildContext context, WidgetRef ref, Trip trip) async {
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 10),
+              child: Text(
+                '账本操作',
+                style: Theme.of(context)
+                    .textTheme
+                    .titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ),
+            _SheetActionRow(
+              icon: Icons.edit_outlined,
+              label: '修改名称',
+              onTap: () => Navigator.of(context).pop('rename'),
+            ),
+            const Divider(height: 1, indent: 20, endIndent: 20),
+            _SheetActionRow(
+              icon: Icons.table_view_outlined,
+              label: '导出 CSV（Excel 可打开）',
+              onTap: () => Navigator.of(context).pop('csv'),
+            ),
+            const Divider(height: 1, indent: 20, endIndent: 20),
+            _SheetActionRow(
+              icon: Icons.archive_outlined,
+              label: trip.isArchived ? '取消归档' : '归档（只读）',
+              onTap: () => Navigator.of(context).pop('archive'),
+            ),
+            const Divider(height: 1, indent: 20, endIndent: 20),
+            _SheetActionRow(
+              icon: Icons.delete_outline,
+              label: '删除旅行',
+              color: Theme.of(context).colorScheme.error,
+              onTap: () => Navigator.of(context).pop('delete'),
+            ),
+            const SizedBox(height: 12),
+          ],
+        ),
+      ),
+    );
+    if (action == null || !context.mounted) return;
+    switch (action) {
+      case 'rename':
+        await _rename(context, ref, trip);
+      case 'csv':
+        await _exportCsv(context, ref, trip);
+      case 'archive':
+        await _toggleArchived(ref, trip);
+      case 'delete':
+        await _deleteTrip(context, ref, trip);
+    }
   }
 
   Future<void> _rename(BuildContext context, WidgetRef ref, Trip trip) async {
@@ -226,8 +253,9 @@ class LedgerPage extends ConsumerWidget {
   }
 }
 
-class _OverviewCard extends StatelessWidget {
-  const _OverviewCard({
+/// 总览读数块：小标签 + 大等宽数字 + 元信息行（无渐变）。
+class _OverviewPanel extends StatelessWidget {
+  const _OverviewPanel({
     required this.trip,
     required this.expenses,
     required this.baseCurrency,
@@ -239,6 +267,7 @@ class _OverviewCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = appColors(context);
     final theme = Theme.of(context);
     final total = expenses.fold<int>(0, (a, e) => a + e.myShareMinor);
     final days = _tripDays(expenses);
@@ -246,46 +275,38 @@ class _OverviewCard extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            theme.colorScheme.primary,
-            theme.colorScheme.primary.withValues(alpha: 0.75),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: c.surface2,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            '总花费',
-            style: theme.textTheme.bodySmall
-                ?.copyWith(color: Colors.white.withValues(alpha: 0.85)),
+            '总花费 · 我的份额',
+            style: TextStyle(fontSize: 12, color: c.ink3),
           ),
+          const SizedBox(height: 4),
           Text(
             formatMoney(total, baseCurrency),
-            style: theme.textTheme.headlineMedium?.copyWith(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-            ),
+            style: theme.textTheme.headlineLarge?.copyWith(
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.5,
+            ).tabular,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 14),
           Row(
             children: [
               _MiniStat(
                 label: '日均',
                 value: formatMoney(dailyAvg, baseCurrency),
               ),
-              const SizedBox(width: 24),
-              _MiniStat(
-                label: '笔数',
-                value: '${expenses.length}',
-              ),
+              const SizedBox(width: 22),
+              _MiniStat(label: '笔数', value: '${expenses.length}'),
+              const SizedBox(width: 22),
+              _MiniStat(label: '天数', value: '$days'),
             ],
           ),
         ],
@@ -310,19 +331,21 @@ class _MiniStat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = appColors(context);
     final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
-          style: theme.textTheme.bodySmall
-              ?.copyWith(color: Colors.white.withValues(alpha: 0.85)),
+          style: TextStyle(fontSize: 11, color: c.ink3),
         ),
+        const SizedBox(height: 1),
         Text(
           value,
           style: theme.textTheme.titleSmall
-              ?.copyWith(color: Colors.white),
+              ?.copyWith(fontWeight: FontWeight.w700)
+              .tabular,
         ),
       ],
     );
@@ -347,61 +370,199 @@ class _TimelineView extends ConsumerStatefulWidget {
 }
 
 class _TimelineViewState extends ConsumerState<_TimelineView> {
+  /// 每个日组的 GlobalKey，用于月份/日期跳转（ensureVisible）。
+  final Map<int, GlobalKey> _dayKeys = {};
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final c = appColors(context);
     final groups = groupByDay(widget.expenses).reversed.toList();
 
     if (widget.expenses.isEmpty) {
-      return const Center(child: Text('还没有账目，点右下角 + 记一笔'));
+      return Center(
+        child: Text(
+          '还没有账目，点右下角 + 记一笔',
+          style: TextStyle(color: c.ink3),
+        ),
+      );
     }
 
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
-      itemCount: groups.length,
-      itemBuilder: (context, groupIndex) {
-        final group = groups[groupIndex];
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(0, 16, 0, 8),
-              child: Row(
-                children: [
-                  _DayBadge(group: group),
-                  const SizedBox(width: 10),
-                  Text(
-                    _groupDate(group),
-                    style: theme.textTheme.bodyMedium
-                        ?.copyWith(color: Colors.grey.shade600),
-                  ),
-                  const Spacer(),
-                  Text(
-                    formatMoney(group.totalMinor, widget.baseCurrency),
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
+    return Stack(
+      children: [
+        // 时间主线：贯穿全屏的竖线（今天节点压在其上）
+        Positioned(
+          left: 37,
+          top: 0,
+          bottom: 0,
+          child: IgnorePointer(
+            child: Container(width: 1, color: c.line),
+          ),
+        ),
+        CustomScrollView(
+          slivers: [
+            for (var i = 0; i < groups.length; i++) ...[
+              SliverPersistentHeader(
+                key: _dayKeys.putIfAbsent(i, () => GlobalKey()),
+                pinned: true,
+                delegate: _DayHeaderDelegate(
+                  group: groups[i],
+                  isToday: _isToday(groups[i]),
+                  baseCurrency: widget.baseCurrency,
+                  onJump: () => _openJump(groups),
+                ),
               ),
-            ),
-            for (final expense in group.expenses)
-              _ExpenseTile(
-                expense: expense,
-                category: widget.categories[expense.categoryId],
-                baseCurrency: widget.baseCurrency,
-                onTap: () => _onExpenseTap(expense),
+              SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (context, j) {
+                    final expense = groups[i].expenses[j];
+                    return _ExpenseTile(
+                      expense: expense,
+                      category: widget.categories[expense.categoryId],
+                      baseCurrency: widget.baseCurrency,
+                      onTap: () => _onExpenseTap(expense),
+                    );
+                  },
+                  childCount: groups[i].expenses.length,
+                ),
               ),
-            const SizedBox(height: 4),
+            ],
+            const SliverPadding(padding: EdgeInsets.only(bottom: 120)),
           ],
-        );
-      },
+        ),
+      ],
     );
   }
 
-  String _groupDate(DayGroup group) {
-    final date = group.localDate;
-    return '${date.month}月${date.day}日';
+  bool _isToday(DayGroup group) {
+    final now = DateTime.now();
+    return group.localDate.year == now.year &&
+        group.localDate.month == now.month &&
+        group.localDate.day == now.day;
+  }
+
+  String _weekday(DateTime d) =>
+      const ['周一', '周二', '周三', '周四', '周五', '周六', '周日'][d.weekday - 1];
+
+  /// 月份/日期跳转：底部面板列出全部日组，点选后滚动到该日。
+  Future<void> _openJump(List<DayGroup> groups) async {
+    final c = appColors(context);
+    final picked = await showModalBottomSheet<int>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.of(context).size.height * 0.7,
+          child: ListView(
+            padding: const EdgeInsets.only(bottom: 16),
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 10),
+                child: Text(
+                  '跳到哪一天',
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
+              // 按月份分组的日列表
+              for (final section in _monthSections(groups)) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
+                  child: Text(
+                    section.label,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: c.ink3,
+                    ),
+                  ),
+                ),
+                for (final item in section.items)
+                  InkWell(
+                    onTap: () => Navigator.of(context).pop(item.index),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 11,
+                      ),
+                      child: Row(
+                        children: [
+                          Text(
+                            '${item.group.localDate.month}月'
+                            '${item.group.localDate.day}日 '
+                            '${_weekday(item.group.localDate)}',
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          if (_isToday(item.group)) ...[
+                            const SizedBox(width: 8),
+                            Text(
+                              '今天',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: c.accent,
+                              ),
+                            ),
+                          ],
+                          const SizedBox(width: 10),
+                          Text(
+                            _dayLabel(item.group),
+                            style: TextStyle(fontSize: 12, color: c.ink3),
+                          ),
+                          const Spacer(),
+                          Text(
+                            formatMoney(
+                              item.group.totalMinor,
+                              widget.baseCurrency,
+                            ),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ).tabular,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    final key = _dayKeys[picked];
+    if (key?.currentContext == null) return;
+    await Scrollable.ensureVisible(
+      key!.currentContext!,
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+      alignment: 0.0,
+    );
+  }
+
+  List<_JumpSection> _monthSections(List<DayGroup> groups) {
+    final sections = <_JumpSection>[];
+    for (var i = 0; i < groups.length; i++) {
+      final g = groups[i];
+      final label = '${g.localDate.year}年${g.localDate.month}月';
+      if (sections.isEmpty || sections.last.label != label) {
+        sections.add(_JumpSection(label: label, items: []));
+      }
+      sections.last.items.add(_JumpItem(index: i, group: g));
+    }
+    return sections;
+  }
+
+  String _dayLabel(DayGroup group) {
+    final label = group.label;
+    if (label == null) return '';
+    if (label == '出发前') return '出发前';
+    if (label == '返程后') return '返程后';
+    return label.replaceFirst('Day ', 'Day ');
   }
 
   Future<void> _onExpenseTap(Expense expense) async {
@@ -421,22 +582,142 @@ class _TimelineViewState extends ConsumerState<_TimelineView> {
   }
 }
 
-class _DayBadge extends StatelessWidget {
-  const _DayBadge({required this.group});
+class _JumpSection {
+  _JumpSection({required this.label, required this.items});
+
+  final String label;
+  final List<_JumpItem> items;
+}
+
+class _JumpItem {
+  _JumpItem({required this.index, required this.group});
+
+  final int index;
+  final DayGroup group;
+}
+
+/// 吸顶日期头：节点（今天橙点+光晕）+ 日期 + Day N + 当日小计 + 跳转入口。
+class _DayHeaderDelegate extends SliverPersistentHeaderDelegate {
+  _DayHeaderDelegate({
+    required this.group,
+    required this.isToday,
+    required this.baseCurrency,
+    required this.onJump,
+  });
 
   final DayGroup group;
+  final bool isToday;
+  final String baseCurrency;
+  final VoidCallback onJump;
+
+  static const _height = 46.0;
 
   @override
-  Widget build(BuildContext context) {
+  double get minExtent => _height;
+
+  @override
+  double get maxExtent => _height;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    final c = appColors(context);
     final theme = Theme.of(context);
-    return Text(
-      '${group.localDate.month}.${group.localDate.day}',
-      style: theme.textTheme.titleSmall?.copyWith(
-        fontWeight: FontWeight.bold,
-        color: theme.colorScheme.primary,
+    return Container(
+      color: c.paper, // 吸顶时盖住滚过的行
+      padding: const EdgeInsets.only(left: 20, right: 12),
+      child: Row(
+        children: [
+          // 节点（中心对齐时间主线 x=38）
+          SizedBox(
+            width: 12,
+            child: Center(
+              child: Container(
+                width: isToday ? 12 : 7,
+                height: isToday ? 12 : 7,
+                decoration: BoxDecoration(
+                  color: isToday ? c.accent : c.ink3.withValues(alpha: 0.45),
+                  shape: BoxShape.circle,
+                  boxShadow: isToday
+                      ? [
+                          BoxShadow(
+                            color: c.accent.withValues(alpha: 0.45),
+                            blurRadius: 7,
+                            spreadRadius: 2,
+                          ),
+                        ]
+                      : null,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Text(
+            '${group.localDate.month}月${group.localDate.day}日 '
+            '${const ['周一', '周二', '周三', '周四', '周五', '周六', '周日'][group.localDate.weekday - 1]}',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: isToday ? c.ink : c.ink2,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            _dayLabel(group),
+            style: TextStyle(fontSize: 11, color: c.ink3),
+          ),
+          if (isToday) ...[
+            const SizedBox(width: 8),
+            Text(
+              '今天',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: c.accent,
+              ),
+            ),
+          ],
+          const Spacer(),
+          Text(
+            formatMoney(group.totalMinor, baseCurrency),
+            style: theme.textTheme.titleSmall
+                ?.copyWith(fontWeight: FontWeight.w700)
+                .tabular,
+          ),
+          const SizedBox(width: 4),
+          InkWell(
+            onTap: onJump,
+            borderRadius: BorderRadius.circular(8),
+            child: Padding(
+              padding: const EdgeInsets.all(6),
+              child: Icon(
+                Icons.calendar_month_outlined,
+                size: 16,
+                color: c.ink3,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
+
+  String _dayLabel(DayGroup group) {
+    final label = group.label;
+    if (label == null) return '';
+    if (label == '出发前') return '· 出发前';
+    if (label == '返程后') return '· 返程后';
+    return '· $label';
+  }
+
+  @override
+  bool shouldRebuild(_DayHeaderDelegate oldDelegate) =>
+      oldDelegate.group != group ||
+      oldDelegate.isToday != isToday ||
+      oldDelegate.baseCurrency != baseCurrency;
 }
 
 class _ExpenseTile extends StatelessWidget {
@@ -454,69 +735,90 @@ class _ExpenseTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final c = appColors(context);
     final hasSplit = expense.myShareMinor != expense.totalBaseMinor;
     final foreign = expense.currency != baseCurrency;
 
-    return ListTile(
+    return InkWell(
       onTap: onTap,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-      leading: Container(
-        width: 42,
-        height: 42,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(36, 12, 20, 12),
         decoration: BoxDecoration(
-          color: _categoryColor(category).withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(13),
+          border: Border(bottom: BorderSide(color: c.line)),
         ),
-        child: Center(
-          child: AppIcon(emoji: category?.icon ?? '📦', size: 21),
-        ),
-      ),
-      title: Text(
-        category?.name ?? '未分类',
-        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
-      ),
-      subtitle: Text(
-        [
-          if (expense.note != null) expense.note!,
-          _timeOf(expense),
-          if (hasSplit) _splitTag(expense),
-        ].join(' · '),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
-      ),
-      trailing: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Text(
-            foreign
-                ? '${formatMoney(expense.amountMinor, expense.currency)} ≈ '
-                    '${formatMoney(expense.totalBaseMinor, baseCurrency)}'
-                : formatMoney(expense.totalBaseMinor, baseCurrency),
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          if (hasSplit)
-            Text(
-              '我 ${formatMoney(expense.myShareMinor, baseCurrency)}',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.primary,
-                fontWeight: FontWeight.bold,
+        child: Row(
+          children: [
+            // 分类：圆形底 + 小图标
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: c.surface2,
+                shape: BoxShape.circle,
+              ),
+              child: Center(
+                child: AppIcon(emoji: category?.icon ?? '📦', size: 17),
               ),
             ),
-        ],
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    category?.name ?? '未分类',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 15,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    [
+                      if (expense.note != null) expense.note!,
+                      _timeOf(expense),
+                      if (hasSplit) _splitTag(expense),
+                    ].join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: c.ink3, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  foreign
+                      ? '${formatMoney(expense.amountMinor, expense.currency)} ≈ '
+                          '${formatMoney(expense.totalBaseMinor, baseCurrency)}'
+                      : formatMoney(expense.totalBaseMinor, baseCurrency),
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: c.ink,
+                  ).tabular,
+                ),
+                if (hasSplit)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      '我 ${formatMoney(expense.myShareMinor, baseCurrency)}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: c.accent,
+                        fontWeight: FontWeight.w700,
+                      ).tabular,
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
-  }
-
-  Color _categoryColor(Category? c) {
-    if (c == null || c.color.isEmpty) return Colors.blueGrey;
-    var s = c.color.replaceFirst('#', '');
-    if (s.length == 6) s = 'FF$s';
-    return Color(int.tryParse(s, radix: 16) ?? 0xFF607D8B);
   }
 
   String _timeOf(Expense e) {
@@ -529,4 +831,74 @@ class _ExpenseTile extends StatelessWidget {
         SplitMode.custom => '自定义分摊',
         SplitMode.solo => '',
       };
+}
+
+/// 记一笔 FAB：只属于时间线 Tab（统计页不显示）。
+class _EntryFab extends ConsumerWidget {
+  const _EntryFab({required this.tripId, required this.baseCurrency});
+
+  final int tripId;
+  final String baseCurrency;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final controller = DefaultTabController.of(context);
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        if (controller.index != 0) return const SizedBox.shrink();
+        return FloatingActionButton.extended(
+          tooltip: '记一笔',
+          onPressed: () => showExpenseEntryPage(
+            context,
+            ref,
+            tripId: tripId,
+            baseCurrency: baseCurrency,
+          ),
+          icon: const Icon(Icons.add),
+          label: const Text('记一笔'),
+        );
+      },
+    );
+  }
+}
+
+/// 底部操作面板行：图标 + 文字（自定义，无 ListTile 原生外观）。
+class _SheetActionRow extends StatelessWidget {
+  const _SheetActionRow({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.color,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final col = color ?? appColors(context).ink;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+        child: Row(
+          children: [
+            Icon(icon, size: 20, color: col),
+            const SizedBox(width: 14),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: col,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

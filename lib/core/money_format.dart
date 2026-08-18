@@ -16,11 +16,18 @@ const currencySymbols = <String, String>{
   'SGD': 'S\$',
 };
 
-/// 12345 -> '123.45'；0 -> '0.00'
+/// 12345 -> '123.45'；0 -> '0.00'；大额整数部分千分位：1234567 -> '12,345.67'
 String formatMinor(int minor) {
   final sign = minor < 0 ? '-' : '';
   final abs = minor.abs();
-  return '$sign${abs ~/ 100}.${(abs % 100).toString().padLeft(2, '0')}';
+  final whole = (abs ~/ 100).toString();
+  final frac = (abs % 100).toString().padLeft(2, '0');
+  final buf = StringBuffer();
+  for (var i = 0; i < whole.length; i++) {
+    if (i > 0 && (whole.length - i) % 3 == 0) buf.write(',');
+    buf.write(whole[i]);
+  }
+  return '$sign$buf.$frac';
 }
 
 /// 带货币符号：12345, CNY -> '¥123.45'

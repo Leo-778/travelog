@@ -1,7 +1,7 @@
 /// 统计视图（重制版）：
-/// 1. 一句话总结卡（花最多的分类 / 单笔最高 / 最贵一天）
-/// 2. 分类占比：环形图 + 全部类别的彩色占比条列表（含 ¥0 类别）
-/// 3. 每日趋势：柱状图（标签抽稀、最高一天高亮）
+/// 1. 一句话总结卡（单强调色：只"花最多"用橙）
+/// 2. 分类占比：环形图 + 治理后数据色占比条列表（含 ¥0 类别）
+/// 3. 每日趋势：柱状图（灰色基调，最高一天橙色高亮）
 ///
 /// 口径：默认「我的份额」，可切「账单总额」。
 library;
@@ -9,6 +9,7 @@ library;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
+import '../../app/theme.dart';
 import '../../core/grouping.dart';
 import '../../core/models.dart';
 import '../../core/money_format.dart';
@@ -50,8 +51,14 @@ class _StatsViewState extends State<StatsView> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final c = appColors(context);
     if (widget.expenses.isEmpty) {
-      return const Center(child: Text('还没有账目，先记一笔吧'));
+      return Center(
+        child: Text(
+          '还没有账目，先记一笔吧',
+          style: TextStyle(color: c.ink3),
+        ),
+      );
     }
 
     final summary = categorySummary(widget.expenses, widget.categories);
@@ -62,9 +69,9 @@ class _StatsViewState extends State<StatsView> {
 
     // 只显示有金额的大类别（金额为 0 的不显示），按金额降序
     final entries = [
-      for (final c in widget.categories.values)
-        if (c.parentId == null && (byCategory[c.id] ?? 0) > 0)
-          MapEntry(c.id, byCategory[c.id]!),
+      for (final cc in widget.categories.values)
+        if (cc.parentId == null && (byCategory[cc.id] ?? 0) > 0)
+          MapEntry(cc.id, byCategory[cc.id]!),
     ]..sort((a, b) => b.value.compareTo(a.value));
 
     final groups = groupByDay(widget.expenses);
@@ -82,7 +89,7 @@ class _StatsViewState extends State<StatsView> {
         widget.expenses.reduce((a, b) => _valueOf(a) >= _valueOf(b) ? a : b);
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
       children: [
         _SummaryCard(
           topCategory: entries.isEmpty
@@ -95,20 +102,31 @@ class _StatsViewState extends State<StatsView> {
           maxDayValue: maxDayValue,
           useMyShare: _useMyShare,
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 24),
         Row(
           children: [
-            Text('分类占比',
-                style: theme.textTheme.titleMedium
-                    ?.copyWith(fontWeight: FontWeight.bold)),
+            Text(
+              '分类占比',
+              style: theme.textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w700),
+            ),
             const Spacer(),
             SegmentedButton<bool>(
               showSelectedIcon: false,
               style: ButtonStyle(
                 visualDensity: VisualDensity.compact,
                 textStyle: WidgetStateProperty.all(
-                  const TextStyle(fontSize: 12),
+                  const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                 ),
+                side: WidgetStatePropertyAll(BorderSide(color: c.line)),
+                backgroundColor: WidgetStateProperty.resolveWith((states) =>
+                    states.contains(WidgetState.selected)
+                        ? c.accentSoft
+                        : Colors.transparent),
+                foregroundColor: WidgetStateProperty.resolveWith((states) =>
+                    states.contains(WidgetState.selected)
+                        ? c.accent
+                        : c.ink3),
               ),
               segments: const [
                 ButtonSegment(value: true, label: Text('我的份额')),
@@ -122,27 +140,28 @@ class _StatsViewState extends State<StatsView> {
         ),
         const SizedBox(height: 12),
         SizedBox(
-          height: 220,
+          height: 200,
           child: Stack(
             alignment: Alignment.center,
             children: [
               PieChart(
                 PieChartData(
                   sectionsSpace: 2,
-                  centerSpaceRadius: 56,
+                  centerSpaceRadius: 52,
                   sections: [
                     for (final e in entries)
                       PieChartSectionData(
                         value: e.value.toDouble(),
-                        color: _categoryColor(widget.categories[e.key]),
-                        radius: 56,
+                        color: mutedCategory(colorFromHex(
+                            widget.categories[e.key]?.color ?? '')),
+                        radius: 52,
                         title: e.value * 100 / total >= 6
                             ? '${(e.value * 100 / total).toStringAsFixed(0)}%'
                             : '',
                         titleStyle: const TextStyle(
                           fontSize: 11,
                           color: Colors.white,
-                          fontWeight: FontWeight.bold,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                   ],
@@ -155,17 +174,13 @@ class _StatsViewState extends State<StatsView> {
                   children: [
                     Text(
                       formatMoney(total, widget.baseCurrency),
-                      style: const TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: theme.textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w800)
+                          .tabular,
                     ),
                     Text(
                       _useMyShare ? '我的份额' : '账单总额',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Colors.grey.shade600,
-                      ),
+                      style: TextStyle(fontSize: 11, color: c.ink3),
                     ),
                   ],
                 ),
@@ -173,7 +188,7 @@ class _StatsViewState extends State<StatsView> {
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
         // 只显示有金额的分类（¥0 隐藏）；点击展开小类别明细
         for (final e in entries)
           _CategoryBlock(
@@ -188,12 +203,14 @@ class _StatsViewState extends State<StatsView> {
             children: _drilldownChildren(e.key),
           ),
         const SizedBox(height: 24),
-        Text('每日趋势',
-            style: theme.textTheme.titleMedium
-                ?.copyWith(fontWeight: FontWeight.bold)),
+        Text(
+          '每日趋势',
+          style: theme.textTheme.titleMedium
+              ?.copyWith(fontWeight: FontWeight.w700),
+        ),
         const SizedBox(height: 12),
         SizedBox(
-          height: 170,
+          height: 160,
           child: BarChart(
             BarChartData(
               gridData: const FlGridData(show: false),
@@ -228,7 +245,10 @@ class _StatsViewState extends State<StatsView> {
                         padding: const EdgeInsets.only(top: 4),
                         child: Text(
                           '${d.month}/${d.day}',
-                          style: const TextStyle(fontSize: 10),
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: c.ink3,
+                          ).tabular,
                         ),
                       );
                     },
@@ -242,14 +262,13 @@ class _StatsViewState extends State<StatsView> {
                     barRods: [
                       BarChartRodData(
                         toY: _dayValue(groups[i]).toDouble(),
-                        // 金额最高的一天高亮，其余弱化
+                        // 金额最高的一天橙色高亮，其余中性弱化
                         color: groups[i] == maxDay
-                            ? theme.colorScheme.primary
-                            : theme.colorScheme.primary
-                                .withValues(alpha: 0.3),
-                        width: 14,
+                            ? c.accent
+                            : Color.lerp(c.ink3, c.paper, 0.55),
+                        width: 16,
                         borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(4),
+                          top: Radius.circular(5),
                         ),
                       ),
                     ],
@@ -260,13 +279,6 @@ class _StatsViewState extends State<StatsView> {
         ),
       ],
     );
-  }
-
-  Color _categoryColor(Category? c) {
-    if (c == null || c.color.isEmpty) return Colors.blueGrey;
-    var s = c.color.replaceFirst('#', '');
-    if (s.length == 6) s = 'FF$s';
-    return Color(int.tryParse(s, radix: 16) ?? 0xFF607D8B);
   }
 
   /// 大类别展开后的明细：
@@ -288,9 +300,9 @@ class _StatsViewState extends State<StatsView> {
     }
 
     final subs = [
-      for (final c in widget.categories.values)
-        if (c.parentId == topId && (subTotals[c.id] ?? 0) > 0)
-          MapEntry(c, subTotals[c.id]!),
+      for (final cc in widget.categories.values)
+        if (cc.parentId == topId && (subTotals[cc.id] ?? 0) > 0)
+          MapEntry(cc, subTotals[cc.id]!),
     ]..sort((a, b) {
         final byValue = b.value.compareTo(a.value);
         return byValue != 0
@@ -322,7 +334,7 @@ class _StatsViewState extends State<StatsView> {
   }
 }
 
-/// 一句话总结卡：花最多 / 单笔最高 / 最贵一天。
+/// 一句话总结卡：花最多 / 单笔最高 / 最贵一天（单强调色）。
 class _SummaryCard extends StatelessWidget {
   const _SummaryCard({
     required this.topCategory,
@@ -344,7 +356,7 @@ class _SummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final c = appColors(context);
     final top = topCategory;
     final topName = top?.$1?.name ?? '未分类';
     final topValue = top?.$2 ?? 0;
@@ -352,33 +364,30 @@ class _SummaryCard extends StatelessWidget {
     final maxNote = maxExpense.note?.isNotEmpty == true ? maxExpense.note! : '';
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: c.surface2,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
         children: [
           _HighlightRow(
             icon: Icons.emoji_events_outlined,
-            color: theme.colorScheme.primary,
             label: '花最多',
             value: '「$topName」${formatMoney(topValue, baseCurrency)} · 占 $topPct%',
+            valueColor: c.accent,
           ),
-          const Divider(height: 16),
+          Divider(height: 1, color: c.line),
           _HighlightRow(
             icon: Icons.bolt_outlined,
-            color: const Color(0xFFF59E0B),
             label: '单笔最高',
             value: maxNote.isEmpty
                 ? formatMoney(_v(maxExpense), baseCurrency)
                 : '${formatMoney(_v(maxExpense), baseCurrency)}（$maxNote）',
           ),
           if (maxDay != null) ...[
-            const Divider(height: 16),
+            Divider(height: 1, color: c.line),
             _HighlightRow(
               icon: Icons.calendar_today_outlined,
-              color: const Color(0xFFEC4899),
               label: '最贵一天',
               value: '${maxDay!.localDate.month}月${maxDay!.localDate.day}日 '
                   '${formatMoney(maxDayValue, baseCurrency)}',
@@ -395,52 +404,57 @@ class _SummaryCard extends StatelessWidget {
 class _HighlightRow extends StatelessWidget {
   const _HighlightRow({
     required this.icon,
-    required this.color,
     required this.label,
     required this.value,
+    this.valueColor,
   });
 
   final IconData icon;
-  final Color color;
   final String label;
   final String value;
+  final Color? valueColor;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          width: 30,
-          height: 30,
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(9),
+    final c = appColors(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(
+        children: [
+          Container(
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(
+              color: c.surface,
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Icon(icon, size: 15, color: c.ink3),
           ),
-          child: Icon(icon, size: 17, color: color),
-        ),
-        const SizedBox(width: 10),
-        Text(
-          label,
-          style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
+          const SizedBox(width: 12),
+          Text(
+            label,
+            style: TextStyle(fontSize: 12, color: c.ink3),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: valueColor ?? c.ink,
+              ).tabular,
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
 
-/// 分类占比行：图标 + 名称 + 彩色占比条 + 金额；点击展开小类别明细。
+/// 分类占比行：色点 + 名称 + 金额 + 占比条；点击展开小类别明细。
 class _CategoryBlock extends StatelessWidget {
   const _CategoryBlock({
     required this.category,
@@ -462,9 +476,11 @@ class _CategoryBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = category == null || category!.color.isEmpty
-        ? Colors.blueGrey
-        : _hexColor(category!.color);
+    final c = appColors(context);
+    final raw = category == null || category!.color.isEmpty
+        ? const Color(0xFF64748B)
+        : colorFromHex(category!.color);
+    final color = mutedCategory(raw);
     final pct = total > 0 ? (value * 100 / total).toStringAsFixed(0) : '0';
 
     return Column(
@@ -474,10 +490,10 @@ class _CategoryBlock extends StatelessWidget {
           borderRadius: BorderRadius.circular(8),
           onTap: onToggle,
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 2),
+            padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 2),
             child: Row(
               children: [
-                AppIcon(emoji: category?.icon ?? '📦', size: 18),
+                AppIcon(emoji: category?.icon ?? '📦', size: 17),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
@@ -497,38 +513,40 @@ class _CategoryBlock extends StatelessWidget {
                             formatMoney(value, baseCurrency),
                             style: const TextStyle(
                               fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 5),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(3),
-                              child: LinearProgressIndicator(
-                                value: total > 0 ? value / total : 0,
-                                minHeight: 6,
-                                color: color,
-                                backgroundColor: Colors.grey.shade200,
-                              ),
-                            ),
+                              fontWeight: FontWeight.w700,
+                            ).tabular,
                           ),
                           const SizedBox(width: 8),
                           SizedBox(
-                            width: 34,
+                            width: 36,
                             child: Text(
                               '$pct%',
                               textAlign: TextAlign.right,
                               style: TextStyle(
                                 fontSize: 11,
-                                color: Colors.grey.shade600,
-                              ),
+                                color: c.ink3,
+                              ).tabular,
                             ),
                           ),
                         ],
+                      ),
+                      const SizedBox(height: 6),
+                      // 占比条：治理色填充 + 发丝底
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(2),
+                        child: SizedBox(
+                          height: 4,
+                          child: Stack(
+                            children: [
+                              Container(color: c.line),
+                              FractionallySizedBox(
+                                alignment: Alignment.centerLeft,
+                                widthFactor: total > 0 ? value / total : 0,
+                                child: Container(color: color),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -537,7 +555,7 @@ class _CategoryBlock extends StatelessWidget {
                 Icon(
                   expanded ? Icons.expand_less : Icons.expand_more,
                   size: 18,
-                  color: Colors.grey.shade500,
+                  color: c.ink3,
                 ),
               ],
             ),
@@ -545,7 +563,7 @@ class _CategoryBlock extends StatelessWidget {
         ),
         if (expanded)
           Padding(
-            padding: const EdgeInsets.only(left: 30, bottom: 4),
+            padding: const EdgeInsets.only(left: 27, bottom: 4),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: children,
@@ -553,12 +571,6 @@ class _CategoryBlock extends StatelessWidget {
           ),
       ],
     );
-  }
-
-  Color _hexColor(String hex) {
-    var s = hex.replaceFirst('#', '');
-    if (s.length == 6) s = 'FF$s';
-    return Color(int.tryParse(s, radix: 16) ?? 0xFF607D8B);
   }
 }
 
@@ -578,8 +590,9 @@ class _SubRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
+      padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
         children: [
           AppIcon(emoji: icon, size: 15),
@@ -595,7 +608,9 @@ class _SubRow extends StatelessWidget {
           const SizedBox(width: 8),
           Text(
             formatMoney(value, baseCurrency),
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+            style: theme.textTheme.bodySmall
+                ?.copyWith(fontWeight: FontWeight.w700)
+                .tabular,
           ),
         ],
       ),

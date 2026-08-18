@@ -1,4 +1,5 @@
-/// 旅行花费报告：预览 + 长图导出分享（F8）。
+/// 旅行花费报告：纯排版长图（导出即为分享图）+ 保存/分享。
+/// 设计：白底 + 等宽读数 + 橙色总额，无渐变无装饰。
 library;
 
 import 'dart:io';
@@ -12,6 +13,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../app/providers.dart';
+import '../../app/theme.dart';
 import '../../core/grouping.dart';
 import '../../core/models.dart';
 import '../../core/money_format.dart';
@@ -108,7 +110,7 @@ class _ReportPageState extends ConsumerState<ReportPage> {
   }
 }
 
-/// 报告内容（固定宽度白底，导出即为长图）。
+/// 报告内容（固定宽度白底，导出即为长图；不受深色主题影响）。
 class _ReportContent extends StatelessWidget {
   const _ReportContent({
     required this.trip,
@@ -122,16 +124,22 @@ class _ReportContent extends StatelessWidget {
   final Map<int, Category> categories;
   final String baseCurrency;
 
-  static const _accent = Color(0xFF00897B);
+  static const _ink = Color(0xFF17181A);
+  static const _ink3 = Color(0xFF6B7280);
+  static const _line = Color(0xFFE4E6E8);
+  static const _accent = Color(0xFFC2410C);
 
   @override
   Widget build(BuildContext context) {
-    final total =
-        expenses.fold<int>(0, (sum, e) => sum + e.myShareMinor);
+    final total = expenses.fold<int>(0, (sum, e) => sum + e.myShareMinor);
     final summary = categorySummary(expenses, categories);
     final groups = groupByDay(expenses);
     final top5 = [...expenses]
       ..sort((a, b) => b.myShareMinor.compareTo(a.myShareMinor));
+
+    final entries = [
+      for (final e in summary.myShareByCategory.entries) e,
+    ]..sort((a, b) => b.value.compareTo(a.value));
 
     return Container(
       width: 360,
@@ -139,133 +147,121 @@ class _ReportContent extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 头图
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: [_accent, Color(0xFF4DB6AC)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-            ),
+          // 头：眉标 + 旅行名 + 总额读数
+          Padding(
+            padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '旅账 · 旅行花费报告',
+                  '旅账 · TRAVELOG',
                   style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.9),
-                    fontSize: 13,
+                    fontSize: 11,
+                    letterSpacing: 2.5,
+                    color: _ink3.withValues(alpha: 0.9),
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
                 Text(
                   trip.title,
                   style: const TextStyle(
-                    color: Colors.white,
+                    color: _ink,
                     fontSize: 24,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 Text(
                   formatMoney(total, baseCurrency),
                   style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 32,
-                    fontWeight: FontWeight.bold,
-                  ),
+                    color: _accent,
+                    fontSize: 38,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.5,
+                  ).tabular,
                 ),
+                const SizedBox(height: 2),
                 Text(
-                  '总花费（我的份额）',
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.85),
-                    fontSize: 12,
-                  ),
+                  '总花费（我的份额） · ${groups.length} 天 · ${expenses.length} 笔',
+                  style: const TextStyle(fontSize: 11, color: _ink3),
                 ),
               ],
             ),
           ),
+          const Divider(height: 1, color: _line),
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(22, 18, 22, 24),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // 概览小卡
-                Row(
-                  children: [
-                    _StatBox(label: '笔数', value: '${expenses.length}'),
-                    const SizedBox(width: 8),
-                    _StatBox(
-                      label: '日均',
-                      value: groups.isEmpty
-                          ? '-'
-                          : formatMoney(total ~/ groups.length,
-                              baseCurrency),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
                 const _SectionTitle('分类占比'),
-                SizedBox(
-                  height: 200,
-                  child: summary.myShareTotal == 0
-                      ? const Center(child: Text('暂无数据'))
-                      : PieChart(
-                          PieChartData(
-                            sectionsSpace: 2,
-                            centerSpaceRadius: 44,
-                            sections: [
-                              for (final e
-                                  in summary.myShareByCategory.entries)
-                                PieChartSectionData(
-                                  value: e.value.toDouble(),
-                                  color: _categoryColor(categories[e.key]),
-                                  title:
-                                      '${(e.value * 100 / summary.myShareTotal).toStringAsFixed(0)}%',
-                                  radius: 48,
-                                  titleStyle: const TextStyle(
-                                    fontSize: 10,
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                ),
-                // 图例
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 6,
-                  children: [
-                    for (final e in summary.myShareByCategory.entries)
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 10,
-                            height: 10,
-                            decoration: BoxDecoration(
-                              color: _categoryColor(categories[e.key]),
-                              shape: BoxShape.circle,
+                if (summary.myShareTotal == 0 || entries.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 20),
+                    child: Center(
+                      child: Text('暂无数据', style: TextStyle(fontSize: 13)),
+                    ),
+                  )
+                else ...[
+                  SizedBox(
+                    height: 160,
+                    child: PieChart(
+                      PieChartData(
+                        sectionsSpace: 2,
+                        centerSpaceRadius: 40,
+                        sections: [
+                          for (final e in entries)
+                            PieChartSectionData(
+                              value: e.value.toDouble(),
+                              color: mutedCategory(colorFromHex(
+                                  categories[e.key]?.color ?? '')),
+                              title:
+                                  '${(e.value * 100 / summary.myShareTotal).toStringAsFixed(0)}%',
+                              radius: 44,
+                              titleStyle: const TextStyle(
+                                fontSize: 10,
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            '${categories[e.key]?.name ?? '未分类'} '
-                            '${formatMoney(e.value, baseCurrency)}',
-                            style: const TextStyle(fontSize: 11),
-                          ),
                         ],
                       ),
-                  ],
-                ),
-                const SizedBox(height: 16),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  // 图例：色点 + 名称 + 金额
+                  Wrap(
+                    spacing: 14,
+                    runSpacing: 7,
+                    children: [
+                      for (final e in entries)
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: mutedCategory(colorFromHex(
+                                    categories[e.key]?.color ?? '')),
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              '${categories[e.key]?.name ?? '未分类'} '
+                              '${formatMoney(e.value, baseCurrency)}',
+                              style: const TextStyle(fontSize: 11.5),
+                            ),
+                          ],
+                        ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 20),
                 const _SectionTitle('每日趋势'),
                 SizedBox(
-                  height: 150,
+                  height: 120,
                   child: BarChart(
                     BarChartData(
                       gridData: const FlGridData(show: false),
@@ -287,6 +283,10 @@ class _ReportContent extends StatelessWidget {
                             getTitlesWidget: (value, meta) {
                               final i = value.toInt();
                               if (i < 0 || i >= groups.length) {
+                                return const SizedBox.shrink();
+                              }
+                              final step = (groups.length / 8).ceil().clamp(1, 999);
+                              if (i % step != 0 && i != groups.length - 1) {
                                 return const SizedBox.shrink();
                               }
                               return Padding(
@@ -319,43 +319,57 @@ class _ReportContent extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 20),
                 const _SectionTitle('单笔 Top 5'),
-                for (final e in top5.take(5))
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Row(
-                      children: [
-                        AppIcon(
-                          emoji: categories[e.categoryId]?.icon ?? '📦',
-                          size: 16,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            e.note?.isNotEmpty == true
-                                ? e.note!
-                                : categories[e.categoryId]?.name ?? '未分类',
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 13),
-                          ),
-                        ),
-                        Text(
-                          formatMoney(e.myShareMinor, baseCurrency),
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
                 if (top5.isEmpty)
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 8),
                     child: Text('暂无账目', style: TextStyle(fontSize: 13)),
-                  ),
+                  )
+                else
+                  for (final e in top5.take(5))
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Row(
+                        children: [
+                          AppIcon(
+                            emoji: categories[e.categoryId]?.icon ?? '📦',
+                            size: 15,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              e.note?.isNotEmpty == true
+                                  ? e.note!
+                                  : categories[e.categoryId]?.name ?? '未分类',
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 13),
+                            ),
+                          ),
+                          Text(
+                            formatMoney(e.myShareMinor, baseCurrency),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ).tabular,
+                          ),
+                        ],
+                      ),
+                    ),
               ],
+            ),
+          ),
+          const Divider(height: 1, color: _line),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Text(
+              '旅账 · 一次旅行，一本独立的账',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 10,
+                letterSpacing: 1.5,
+                color: _ink3.withValues(alpha: 0.8),
+              ),
             ),
           ),
         ],
@@ -370,13 +384,6 @@ class _ReportContent extends StatelessWidget {
     if (label == '返程后') return '后';
     return label.replaceFirst('Day ', 'D');
   }
-
-  Color _categoryColor(Category? c) {
-    if (c == null || c.color.isEmpty) return Colors.blueGrey;
-    var s = c.color.replaceFirst('#', '');
-    if (s.length == 6) s = 'FF$s';
-    return Color(int.tryParse(s, radix: 16) ?? 0xFF607D8B);
-  }
 }
 
 class _SectionTitle extends StatelessWidget {
@@ -390,37 +397,10 @@ class _SectionTitle extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 8),
       child: Text(
         text,
-        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-      ),
-    );
-  }
-}
-
-class _StatBox extends StatelessWidget {
-  const _StatBox({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-          color: const Color(0xFFF1F8F6),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Column(
-          children: [
-            Text(value,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: _ReportContent._accent,
-                )),
-            Text(label, style: const TextStyle(fontSize: 11)),
-          ],
+        style: const TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w700,
+          color: _ReportContent._ink,
         ),
       ),
     );

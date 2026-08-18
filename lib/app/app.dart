@@ -1,4 +1,4 @@
-/// 旅账 App 壳：主题 + 路由。
+/// 旅账 App 壳：主题（浅/深 token 体系）+ 路由。
 library;
 
 import 'package:flutter/material.dart';
@@ -12,6 +12,7 @@ import '../features/settings/category_settings_page.dart';
 import '../features/settings/currency_settings_page.dart';
 import '../features/trips/home_page.dart';
 import '../features/trips/trip_create_page.dart';
+import 'theme.dart';
 
 GoRouter createAppRouter() => GoRouter(
       routes: [
@@ -62,17 +63,9 @@ class TravelogApp extends StatelessWidget {
     return MaterialApp.router(
       title: '旅账',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF00897B)),
-        scaffoldBackgroundColor: const Color(0xFFF6F7F9),
-        appBarTheme: const AppBarTheme(
-          centerTitle: true,
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          scrolledUnderElevation: 0,
-        ),
-      ),
+      theme: buildAppTheme(Brightness.light),
+      darkTheme: buildAppTheme(Brightness.dark),
+      themeMode: ThemeMode.system,
       routerConfig: router ?? appRouter,
     );
   }
