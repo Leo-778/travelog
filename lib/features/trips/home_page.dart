@@ -11,6 +11,8 @@ import '../../app/theme.dart';
 import '../../core/models.dart';
 import '../../core/money_format.dart';
 import '../../core/month_grouping.dart';
+import '../../ui/components/travel_page_header.dart';
+import '../../ui/foundation/travel_tokens.dart';
 
 /// 旅行封面底色池（低饱和中性色，按 id 稳定取色；无渐变）。
 const coverTones = <Color>[
@@ -31,71 +33,125 @@ class HomePage extends ConsumerWidget {
     final totals = ref.watch(tripTotalsProvider);
     final baseCurrency = ref.watch(defaultCurrencyProvider);
 
+    final colors = appColors(context);
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('旅账', style: TextStyle(fontSize: 20)),
-        actions: [
-          IconButton(
-            tooltip: '设置',
-            icon: const Icon(Icons.settings_outlined),
-            onPressed: () => context.push('/settings'),
-          ),
-        ],
-      ),
-      body: trips.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('加载失败：$e')),
-        data: (list) {
-          if (list.isEmpty) {
-            return _EmptyState(onCreate: () => context.push('/trip/new'));
-          }
-          final archived = list.where((t) => t.isArchived).toList();
-          final active = list.where((t) => !t.isArchived).toList();
-          final groups = groupTripsByMonth(active);
-          final totalsMap = totals.valueOrNull ?? const <int, int>{};
+      backgroundColor: colors.paper,
+      body: SafeArea(
+        child: Column(
+          children: [
+            TravelPageHeader(
+              title: '旅账',
+              eyebrow: 'PERSONAL TRAVEL LEDGER',
+              action: InkResponse(
+                onTap: () => context.push('/settings'),
+                radius: 24,
+                child: SizedBox(
+                  width: TravelTouch.minimum,
+                  height: TravelTouch.minimum,
+                  child: Icon(Icons.settings_outlined, color: colors.ink2),
+                ),
+              ),
+              actionLabel: '设置',
+            ),
+            Expanded(
+              child: trips.when(
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (e, _) => Center(child: Text('加载失败：$e')),
+                data: (list) {
+                  if (list.isEmpty) {
+                    return _EmptyState(
+                      onCreate: () => context.push('/trip/new'),
+                    );
+                  }
+                  final archived = list.where((t) => t.isArchived).toList();
+                  final active = list.where((t) => !t.isArchived).toList();
+                  final groups = groupTripsByMonth(active);
+                  final totalsMap = totals.valueOrNull ?? const <int, int>{};
 
-          return ListView(
-            padding: const EdgeInsets.only(bottom: 96),
-            children: [
-              // 月份主线：最新月份在最前
-              for (final group in groups) ...[
-                _MonthSection(
-                  label: group.label,
-                  count: '${group.trips.length} 次旅行',
-                  children: [
-                    for (final trip in group.trips)
-                      _TripRow(
-                        trip: trip,
-                        totalMinor: totalsMap[trip.id] ?? 0,
-                        baseCurrency: baseCurrency,
-                        onTap: () => context.push('/trip/${trip.id}'),
-                      ),
-                  ],
-                ),
-              ],
-              if (archived.isNotEmpty)
-                _MonthSection(
-                  label: '已归档',
-                  count: '${archived.length} 次旅行',
-                  children: [
-                    for (final trip in archived)
-                      _TripRow(
-                        trip: trip,
-                        totalMinor: totalsMap[trip.id] ?? 0,
-                        baseCurrency: baseCurrency,
-                        archived: true,
-                        onTap: () => context.push('/trip/${trip.id}'),
-                      ),
-                  ],
-                ),
-            ],
-          );
-        },
+                  return ListView(
+                    padding: const EdgeInsets.only(bottom: 96),
+                    children: [
+                      _HomeIntro(activeCount: active.length),
+                      // 月份主线：最新月份在最前
+                      for (final group in groups) ...[
+                        _MonthSection(
+                          label: group.label,
+                          count: '${group.trips.length} 次旅行',
+                          children: [
+                            for (final trip in group.trips)
+                              _TripRow(
+                                trip: trip,
+                                totalMinor: totalsMap[trip.id] ?? 0,
+                                baseCurrency: baseCurrency,
+                                onTap: () => context.push('/trip/${trip.id}'),
+                              ),
+                          ],
+                        ),
+                      ],
+                      if (archived.isNotEmpty)
+                        _MonthSection(
+                          label: '已归档',
+                          count: '${archived.length} 次旅行',
+                          children: [
+                            for (final trip in archived)
+                              _TripRow(
+                                trip: trip,
+                                totalMinor: totalsMap[trip.id] ?? 0,
+                                baseCurrency: baseCurrency,
+                                archived: true,
+                                onTap: () => context.push('/trip/${trip.id}'),
+                              ),
+                          ],
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => context.push('/trip/new'),
         icon: const Icon(Icons.add),
         label: const Text('新旅行'),
+        backgroundColor: colors.ink,
+        foregroundColor: colors.paper,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(TravelRadii.dock),
+        ),
+      ),
+    );
+  }
+}
+
+class _HomeIntro extends StatelessWidget {
+  const _HomeIntro({required this.activeCount});
+
+  final int activeCount;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = appColors(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 9, 20, 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(
+            child: Text(
+              activeCount == 0 ? '把下一段路记下来' : '正在进行的旅程',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                color: colors.ink2,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          Text(
+            '$activeCount 本活跃账本',
+            style: TextStyle(color: colors.ink3, fontSize: 11),
+          ),
+        ],
       ),
     );
   }
@@ -128,8 +184,10 @@ class _EmptyState extends StatelessWidget {
             Text(
               '记录出发前的机票，\n也记录路上的每一笔。',
               textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium
-                  ?.copyWith(color: c.ink3, height: 1.6),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: c.ink3,
+                height: 1.6,
+              ),
             ),
             const SizedBox(height: 28),
             FilledButton.icon(
@@ -137,8 +195,10 @@ class _EmptyState extends StatelessWidget {
               icon: const Icon(Icons.add),
               label: const Text('创建旅行'),
               style: FilledButton.styleFrom(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 32, vertical: 14),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 32,
+                  vertical: 14,
+                ),
               ),
             ),
           ],
@@ -180,10 +240,7 @@ class _MonthSection extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              Text(
-                count,
-                style: TextStyle(fontSize: 12, color: c.ink3),
-              ),
+              Text(count, style: TextStyle(fontSize: 12, color: c.ink3)),
             ],
           ),
         ),
@@ -268,9 +325,9 @@ class _TripRow extends StatelessWidget {
               const SizedBox(width: 8),
               Text(
                 formatMoney(totalMinor, baseCurrency),
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ).tabular,
+                style: theme.textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w700)
+                    .tabular,
               ),
             ],
           ),
@@ -281,8 +338,7 @@ class _TripRow extends StatelessWidget {
 
   String _subtitle() {
     final updated = trip.updatedAt?.toLocal();
-    final when =
-        updated == null ? '' : '${updated.month}月${updated.day}日';
+    final when = updated == null ? '' : '${updated.month}月${updated.day}日';
     return archived
         ? (when.isEmpty ? '已归档' : '已归档 · 更新于 $when')
         : (when.isEmpty ? '更新于 —' : '更新于 $when');

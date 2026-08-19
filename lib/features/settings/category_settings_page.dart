@@ -9,13 +9,35 @@ import '../../app/theme.dart';
 import '../../core/models.dart';
 import '../../shared/app_icon.dart';
 import '../../shared/icon_picker.dart';
+import '../../ui/components/travel_page_header.dart';
+import '../../ui/foundation/travel_tokens.dart';
 
 /// 分类颜色盘（编辑与新建分类共用）。
 const categoryColorPalette = <String>[
-  '#4F8EF7', '#8B5CF6', '#EC4899', '#EF4444', '#F97316', '#F59E0B',
-  '#84CC16', '#10B981', '#14B8A6', '#06B6D4', '#0EA5E9', '#6366F1',
-  '#A855F7', '#64748B', '#94A3B8', '#A16207', '#78716C', '#92400E',
-  '#0F766E', '#1D4ED8', '#7C3AED', '#BE123C', '#C2410C', '#15803D',
+  '#4F8EF7',
+  '#8B5CF6',
+  '#EC4899',
+  '#EF4444',
+  '#F97316',
+  '#F59E0B',
+  '#84CC16',
+  '#10B981',
+  '#14B8A6',
+  '#06B6D4',
+  '#0EA5E9',
+  '#6366F1',
+  '#A855F7',
+  '#64748B',
+  '#94A3B8',
+  '#A16207',
+  '#78716C',
+  '#92400E',
+  '#0F766E',
+  '#1D4ED8',
+  '#7C3AED',
+  '#BE123C',
+  '#C2410C',
+  '#15803D',
 ];
 
 Color _hexColor(String hex) {
@@ -31,31 +53,55 @@ class CategorySettingsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final categoriesAsync = ref.watch(categoriesProvider);
 
+    final colors = appColors(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('分类管理')),
-      body: categoriesAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('加载失败：$e')),
-        data: (categories) {
-          final tops = categories.where((c) => c.parentId == null).toList();
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-            children: [
-              Text(
-                '点分类可改图标和颜色；系统预设不可改名/删除；自定义分类被账目使用时需先隐藏',
-                style: Theme.of(context).textTheme.bodySmall,
+      backgroundColor: colors.paper,
+      body: SafeArea(
+        child: Column(
+          children: [
+            TravelPageHeader(
+              title: '分类管理',
+              eyebrow: 'EXPENSE VOCABULARY',
+              onBack: () => Navigator.of(context).maybePop(),
+            ),
+            Expanded(
+              child: categoriesAsync.when(
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (e, _) => Center(child: Text('加载失败：$e')),
+                data: (categories) {
+                  final tops = categories
+                      .where((c) => c.parentId == null)
+                      .toList();
+                  return ListView(
+                    padding: const EdgeInsets.fromLTRB(
+                      TravelSpacing.md,
+                      TravelSpacing.xs,
+                      TravelSpacing.md,
+                      96,
+                    ),
+                    children: [
+                      Text(
+                        '点分类可改图标和颜色；系统预设不可改名/删除；自定义分类被账目使用时需先隐藏',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: colors.ink3,
+                          height: 1.45,
+                        ),
+                      ),
+                      const SizedBox(height: TravelSpacing.sm),
+                      for (final top in tops)
+                        _CategoryTile(
+                          category: top,
+                          children: categories
+                              .where((c) => c.parentId == top.id)
+                              .toList(),
+                        ),
+                    ],
+                  );
+                },
               ),
-              const SizedBox(height: 8),
-              for (final top in tops)
-                _CategoryTile(
-                  category: top,
-                  children: categories
-                      .where((c) => c.parentId == top.id)
-                      .toList(),
-                ),
-            ],
-          );
-        },
+            ),
+          ],
+        ),
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showAddTopDialog(context, ref),
@@ -86,10 +132,9 @@ Future<void> _showAddTopDialog(BuildContext context, WidgetRef ref) async {
             children: [
               Text(
                 '新建一级分类',
-                style: Theme.of(context)
-                    .textTheme
-                    .titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w700),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 16),
               TextField(
@@ -166,10 +211,9 @@ Future<void> _showAddChildDialog(
             children: [
               Text(
                 '「${parent.name}」的子分类',
-                style: Theme.of(context)
-                    .textTheme
-                    .titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w700),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 16),
               TextField(
@@ -217,12 +261,9 @@ Future<void> _showAddChildDialog(
   final name = nameController.text.trim();
   nameController.dispose();
   if (ok == true && name.isNotEmpty) {
-    await ref.read(categoryRepositoryProvider).addChild(
-          parent.id,
-          name,
-          icon: icon,
-          color: color,
-        );
+    await ref
+        .read(categoryRepositoryProvider)
+        .addChild(parent.id, name, icon: icon, color: color);
     ref.invalidate(categoriesProvider);
   }
 }
@@ -237,7 +278,9 @@ Future<void> _showEditSheet(
   final repo = ref.read(categoryRepositoryProvider);
   final nameController = TextEditingController(text: category.name);
   var icon = category.icon;
-  var color = category.color.isEmpty ? categoryColorPalette.first : category.color;
+  var color = category.color.isEmpty
+      ? categoryColorPalette.first
+      : category.color;
   var hidden = category.isHidden;
 
   final result = await showModalBottomSheet<String>(
@@ -246,8 +289,9 @@ Future<void> _showEditSheet(
     showDragHandle: true,
     builder: (context) => StatefulBuilder(
       builder: (context, setState) => Padding(
-        padding:
-            EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(context).viewInsets.bottom,
+        ),
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
           child: Column(
@@ -256,10 +300,9 @@ Future<void> _showEditSheet(
             children: [
               Text(
                 '编辑「${category.name}」',
-                style: Theme.of(context)
-                    .textTheme
-                    .titleMedium
-                    ?.copyWith(fontWeight: FontWeight.bold),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 16),
               TextField(
@@ -350,11 +393,9 @@ Future<void> _showEditSheet(
   } else if (result == 'delete') {
     final ok = await repo.deleteCustom(category.id);
     if (!ok && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('该分类已被账目使用，无法删除；可改为隐藏'),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('该分类已被账目使用，无法删除；可改为隐藏')));
     }
     ref.invalidate(categoriesProvider);
   }
@@ -390,10 +431,9 @@ class _CategoryTileState extends ConsumerState<_CategoryTile> {
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 10),
               child: Text(
                 '「${category.name}」',
-                style: Theme.of(context)
-                    .textTheme
-                    .titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w700),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
               ),
             ),
             _CatActionRow(
@@ -441,11 +481,9 @@ class _CategoryTileState extends ConsumerState<_CategoryTile> {
       case 'delete':
         final ok = await repo.deleteCustom(category.id);
         if (!ok && mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('该分类已被账目使用，无法删除；可改为隐藏'),
-            ),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('该分类已被账目使用，无法删除；可改为隐藏')));
         }
         ref.invalidate(categoriesProvider);
     }
@@ -476,17 +514,12 @@ class _CategoryTileState extends ConsumerState<_CategoryTile> {
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
-                        color: category.isHidden
-                            ? theme.disabledColor
-                            : c.ink,
+                        color: category.isHidden ? theme.disabledColor : c.ink,
                       ),
                     ),
                   ),
                   if (category.isHidden)
-                    Text(
-                      '已隐藏',
-                      style: TextStyle(fontSize: 11, color: c.ink3),
-                    ),
+                    Text('已隐藏', style: TextStyle(fontSize: 11, color: c.ink3)),
                   IconButton(
                     tooltip: '操作',
                     visualDensity: VisualDensity.compact,
@@ -517,7 +550,11 @@ class _CategoryTileState extends ConsumerState<_CategoryTile> {
                       onTap: () => _showEditSheet(context, ref, child),
                       child: Padding(
                         padding: const EdgeInsets.only(
-                            left: 24, right: 12, top: 10, bottom: 10),
+                          left: 24,
+                          right: 12,
+                          top: 10,
+                          bottom: 10,
+                        ),
                         child: Row(
                           children: [
                             AppIcon(emoji: child.icon, size: 18),
@@ -536,17 +573,10 @@ class _CategoryTileState extends ConsumerState<_CategoryTile> {
                             if (child.isHidden)
                               Text(
                                 '已隐藏',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: c.ink3,
-                                ),
+                                style: TextStyle(fontSize: 11, color: c.ink3),
                               ),
                             const SizedBox(width: 10),
-                            Icon(
-                              Icons.edit_outlined,
-                              size: 16,
-                              color: c.ink3,
-                            ),
+                            Icon(Icons.edit_outlined, size: 16, color: c.ink3),
                           ],
                         ),
                       ),

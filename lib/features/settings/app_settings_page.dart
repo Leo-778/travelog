@@ -9,6 +9,8 @@ import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/currencies.dart';
 import '../../shared/currency_picker.dart';
+import '../../ui/components/travel_page_header.dart';
+import '../../ui/foundation/travel_tokens.dart';
 
 class AppSettingsPage extends ConsumerWidget {
   const AppSettingsPage({super.key});
@@ -27,55 +29,87 @@ class AppSettingsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final defaultCurrency = ref.watch(defaultCurrencyProvider);
+    final colors = appColors(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('设置')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          _Group(
-            children: [
-              _Entry(
-                icon: Icons.currency_exchange,
-                title: '默认币种',
-                subtitle: '新建旅行默认使用 ${currencyLabel(defaultCurrency)}',
-                onTap: () => _pickDefaultCurrency(context, ref),
-              ),
-              _Entry(
-                icon: Icons.category_outlined,
-                title: '分类管理',
-                subtitle: '8 个预设分类，支持自定义',
-                onTap: () => context.push('/settings/categories'),
-              ),
-              _Entry(
-                icon: Icons.language,
-                title: '货币管理',
-                subtitle: '选择记账时可用的货币',
-                onTap: () => context.push('/settings/currencies'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          _Group(
-            children: [
-              _Entry(
-                icon: Icons.info_outline,
-                title: '关于旅账',
-                subtitle: '版本信息与更新记录',
-                onTap: () => context.push('/settings/about'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 24),
-          Center(
-            child: Text(
-              '旅账 · 一次旅行，一本独立的账',
-              style: Theme.of(context)
-                  .textTheme
-                  .bodySmall
-                  ?.copyWith(color: appColors(context).ink3),
+      backgroundColor: colors.paper,
+      body: SafeArea(
+        child: Column(
+          children: [
+            TravelPageHeader(
+              title: '设置',
+              eyebrow: 'TRAVELOG WORKSPACE',
+              onBack: () => Navigator.of(context).maybePop(),
             ),
-          ),
-        ],
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(
+                  TravelSpacing.md,
+                  TravelSpacing.xs,
+                  TravelSpacing.md,
+                  TravelSpacing.xxl,
+                ),
+                children: [
+                  Text(
+                    '让账本更像你的旅行',
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: TravelSpacing.xxs),
+                  Text(
+                    '偏好会应用到新旅行和后续记账。',
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: colors.ink3),
+                  ),
+                  const SizedBox(height: TravelSpacing.md),
+                  _Group(
+                    children: [
+                      _Entry(
+                        icon: Icons.currency_exchange,
+                        title: '默认币种',
+                        subtitle: '新建旅行默认使用 ${currencyLabel(defaultCurrency)}',
+                        onTap: () => _pickDefaultCurrency(context, ref),
+                      ),
+                      _Entry(
+                        icon: Icons.category_outlined,
+                        title: '分类管理',
+                        subtitle: '8 个预设分类，支持自定义',
+                        onTap: () => context.push('/settings/categories'),
+                      ),
+                      _Entry(
+                        icon: Icons.language,
+                        title: '货币管理',
+                        subtitle: '选择记账时可用的货币',
+                        onTap: () => context.push('/settings/currencies'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: TravelSpacing.md),
+                  _Group(
+                    children: [
+                      _Entry(
+                        icon: Icons.info_outline,
+                        title: '关于旅账',
+                        subtitle: '版本信息与更新记录',
+                        onTap: () => context.push('/settings/about'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: TravelSpacing.xl),
+                  Center(
+                    child: Text(
+                      '旅账 · 一次旅行，一本独立的账',
+                      style: Theme.of(
+                        context,
+                      ).textTheme.bodySmall?.copyWith(color: colors.ink3),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -148,10 +182,7 @@ class _Entry extends StatelessWidget {
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: TextStyle(fontSize: 12, color: c.ink3),
-                  ),
+                  Text(subtitle, style: TextStyle(fontSize: 12, color: c.ink3)),
                 ],
               ),
             ),

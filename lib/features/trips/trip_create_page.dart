@@ -10,6 +10,8 @@ import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/currencies.dart';
 import '../../core/models.dart';
+import '../../ui/components/travel_page_header.dart';
+import '../../ui/foundation/travel_tokens.dart';
 
 class TripCreatePage extends ConsumerStatefulWidget {
   const TripCreatePage({super.key});
@@ -35,10 +37,9 @@ class _TripCreatePageState extends ConsumerState<TripCreatePage> {
     setState(() => _saving = true);
     final repo = ref.read(tripRepositoryProvider);
     final baseCurrency = ref.read(defaultCurrencyProvider);
-    final id = await repo.create(Trip(
-      title: _titleController.text.trim(),
-      baseCurrency: baseCurrency,
-    ));
+    final id = await repo.create(
+      Trip(title: _titleController.text.trim(), baseCurrency: baseCurrency),
+    );
     // 首页列表数据已缓存，必须失效刷新，否则返回首页看不到新旅行
     ref.invalidate(tripsProvider);
     ref.invalidate(tripTotalsProvider);
@@ -51,64 +52,119 @@ class _TripCreatePageState extends ConsumerState<TripCreatePage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final baseCurrency = ref.watch(defaultCurrencyProvider);
+    final colors = appColors(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('新旅行')),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          TextField(
-            controller: _titleController,
-            autofocus: true,
-            style: theme.textTheme.titleLarge
-                ?.copyWith(fontWeight: FontWeight.bold),
-            decoration: InputDecoration(
-              labelText: '旅行名称',
-              hintText: '如：东京漫游',
-              filled: true,
-              fillColor: appColors(context).surface2,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide.none,
-              ),
+      backgroundColor: colors.paper,
+      body: SafeArea(
+        child: Column(
+          children: [
+            TravelPageHeader(
+              title: '新旅行',
+              eyebrow: 'A NEW CHAPTER',
+              onBack: () => Navigator.of(context).maybePop(),
             ),
-            onChanged: (_) => setState(() {}),
-          ),
-          const SizedBox(height: 20),
-          FilledButton(
-            onPressed: _canSave ? _save : null,
-            style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-            ),
-            child: _saving
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text('创建并进入账本'),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                '本币 ${currencyLabel(baseCurrency)}',
-                style: theme.textTheme.bodySmall
-                    ?.copyWith(color: appColors(context).ink3),
-              ),
-              TextButton(
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(
+                  TravelSpacing.lg,
+                  TravelSpacing.sm,
+                  TravelSpacing.lg,
+                  TravelSpacing.xxl,
                 ),
-                onPressed: () => context.push('/settings'),
-                child: const Text('修改'),
+                children: [
+                  Text(
+                    '先给这段路一个名字',
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: TravelSpacing.xs),
+                  Text(
+                    '之后的花费、日期和回忆，都会收在这一本账里。',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colors.ink3,
+                    ),
+                  ),
+                  const SizedBox(height: TravelSpacing.xl),
+                  TextField(
+                    controller: _titleController,
+                    autofocus: true,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                    decoration: InputDecoration(
+                      labelText: '旅行名称',
+                      hintText: '如：东京漫游',
+                      filled: true,
+                      fillColor: colors.surface,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(TravelRadii.tile),
+                        borderSide: BorderSide(color: colors.line),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(TravelRadii.tile),
+                        borderSide: BorderSide(color: colors.line),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(TravelRadii.tile),
+                        borderSide: BorderSide(color: colors.accent, width: 2),
+                      ),
+                    ),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                  const SizedBox(height: TravelSpacing.md),
+                  Container(
+                    padding: const EdgeInsets.all(TravelSpacing.sm),
+                    decoration: BoxDecoration(
+                      color: colors.accentSoft,
+                      borderRadius: BorderRadius.circular(TravelRadii.tile),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.currency_exchange_rounded,
+                          size: 19,
+                          color: colors.accent,
+                        ),
+                        const SizedBox(width: TravelSpacing.xs),
+                        Expanded(
+                          child: Text(
+                            '本币 ${currencyLabel(baseCurrency)}',
+                            style: TextStyle(
+                              color: colors.ink2,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => context.push('/settings'),
+                          child: const Text('修改'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: TravelSpacing.xl),
+                  FilledButton(
+                    onPressed: _canSave ? _save : null,
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(54),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(TravelRadii.tile),
+                      ),
+                    ),
+                    child: _saving
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Text('创建并进入账本'),
+                  ),
+                ],
               ),
-            ],
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }
