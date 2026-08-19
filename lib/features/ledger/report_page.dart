@@ -34,8 +34,8 @@ class _ReportPageState extends ConsumerState<ReportPage> {
   bool _exporting = false;
 
   Future<void> _share() async {
-    final boundary = _reportKey.currentContext?.findRenderObject()
-        as RenderRepaintBoundary?;
+    final boundary =
+        _reportKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
     if (boundary == null) return;
     setState(() => _exporting = true);
     try {
@@ -46,10 +46,9 @@ class _ReportPageState extends ConsumerState<ReportPage> {
         '${dir.path}${Platform.pathSeparator}travelog-report-${widget.tripId}.png',
       );
       await file.writeAsBytes(data!.buffer.asUint8List());
-      await Share.shareXFiles(
-        [XFile(file.path, mimeType: 'image/png')],
-        text: '我的旅行花费报告',
-      );
+      await Share.shareXFiles([
+        XFile(file.path, mimeType: 'image/png'),
+      ], text: '我的旅行花费报告');
     } finally {
       if (mounted) setState(() => _exporting = false);
     }
@@ -79,7 +78,7 @@ class _ReportPageState extends ConsumerState<ReportPage> {
                 children: [
                   RepaintBoundary(
                     key: _reportKey,
-                    child: _ReportContent(
+                    child: ReportContent(
                       trip: trip,
                       expenses: expenses,
                       categories: categories,
@@ -111,18 +110,21 @@ class _ReportPageState extends ConsumerState<ReportPage> {
 }
 
 /// 报告内容（固定宽度白底，导出即为长图；不受深色主题影响）。
-class _ReportContent extends StatelessWidget {
-  const _ReportContent({
+class ReportContent extends StatelessWidget {
+  const ReportContent({
+    super.key,
     required this.trip,
     required this.expenses,
     required this.categories,
     required this.baseCurrency,
+    this.width = 360,
   });
 
   final Trip trip;
   final List<Expense> expenses;
   final Map<int, Category> categories;
   final String baseCurrency;
+  final double width;
 
   static const _ink = Color(0xFF17181A);
   static const _ink3 = Color(0xFF6B7280);
@@ -137,12 +139,11 @@ class _ReportContent extends StatelessWidget {
     final top5 = [...expenses]
       ..sort((a, b) => b.myShareMinor.compareTo(a.myShareMinor));
 
-    final entries = [
-      for (final e in summary.myShareByCategory.entries) e,
-    ]..sort((a, b) => b.value.compareTo(a.value));
+    final entries = [for (final e in summary.myShareByCategory.entries) e]
+      ..sort((a, b) => b.value.compareTo(a.value));
 
     return Container(
-      width: 360,
+      width: width,
       color: Colors.white,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -213,8 +214,9 @@ class _ReportContent extends StatelessWidget {
                           for (final e in entries)
                             PieChartSectionData(
                               value: e.value.toDouble(),
-                              color: mutedCategory(colorFromHex(
-                                  categories[e.key]?.color ?? '')),
+                              color: mutedCategory(
+                                colorFromHex(categories[e.key]?.color ?? ''),
+                              ),
                               title:
                                   '${(e.value * 100 / summary.myShareTotal).toStringAsFixed(0)}%',
                               radius: 44,
@@ -242,8 +244,9 @@ class _ReportContent extends StatelessWidget {
                               width: 8,
                               height: 8,
                               decoration: BoxDecoration(
-                                color: mutedCategory(colorFromHex(
-                                    categories[e.key]?.color ?? '')),
+                                color: mutedCategory(
+                                  colorFromHex(categories[e.key]?.color ?? ''),
+                                ),
                                 shape: BoxShape.circle,
                               ),
                             ),
@@ -285,7 +288,10 @@ class _ReportContent extends StatelessWidget {
                               if (i < 0 || i >= groups.length) {
                                 return const SizedBox.shrink();
                               }
-                              final step = (groups.length / 8).ceil().clamp(1, 999);
+                              final step = (groups.length / 8).ceil().clamp(
+                                1,
+                                999,
+                              );
                               if (i % step != 0 && i != groups.length - 1) {
                                 return const SizedBox.shrink();
                               }
@@ -400,7 +406,7 @@ class _SectionTitle extends StatelessWidget {
         style: const TextStyle(
           fontSize: 14,
           fontWeight: FontWeight.w700,
-          color: _ReportContent._ink,
+          color: ReportContent._ink,
         ),
       ),
     );

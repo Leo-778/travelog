@@ -65,7 +65,10 @@ class _ChapterSwitcherState extends State<ChapterSwitcher> {
                 key: ValueKey('chapter-${widget.labels[index]}'),
                 label: widget.labels[index],
                 selected: widget.controller.index == index,
-                onPressed: () => widget.controller.animateTo(index),
+                onPressed: () => widget.controller.animateTo(
+                  index,
+                  duration: Duration.zero,
+                ),
               ),
             ),
         ],

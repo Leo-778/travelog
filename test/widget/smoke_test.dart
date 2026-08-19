@@ -131,8 +131,11 @@ void main() {
 
     await createTrip(tester, '东京漫游');
 
-    // 直达账本主页
+    // 直达三章旅行主页
     expect(find.text('总花费 · 我的份额'), findsOneWidget);
+    expect(find.byKey(const ValueKey('chapter-账目')), findsOneWidget);
+    expect(find.byKey(const ValueKey('chapter-洞察')), findsOneWidget);
+    expect(find.byKey(const ValueKey('chapter-报告')), findsOneWidget);
     expect(find.text('还没有账目，点右下角 + 记一笔'), findsOneWidget);
 
     await tester.tap(find.byType(FloatingActionButton));
@@ -270,10 +273,10 @@ void main() {
     await addExpense(tester, '400', '餐饮', note: '晚饭');
     await addExpense(tester, '600', '住宿', note: '酒店');
 
-    await tester.tap(find.byIcon(Icons.image_outlined));
+    await tester.tap(find.byKey(const ValueKey('chapter-报告')));
     await tester.pumpAndSettle();
 
-    expect(find.text('旅行报告'), findsOneWidget);
+    expect(find.text('报告预览'), findsOneWidget);
     expect(find.textContaining('总花费（我的份额）'), findsOneWidget);
     expect(find.text('¥1,000.00'), findsWidgets);
     expect(find.text('晚饭'), findsOneWidget);
@@ -528,13 +531,19 @@ void main() {
     await addExpense(tester, '400', '餐饮', note: '晚饭');
     await addExpense(tester, '600', '住宿', note: '酒店');
 
-    await tester.tap(find.text('统计'));
+    await tester.tap(find.byKey(const ValueKey('chapter-洞察')));
     await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('洞察，当前章节'), findsOneWidget);
 
     // 三块结构 + 亮点行
     expect(find.textContaining('花最多'), findsWidgets);
     expect(find.textContaining('单笔最高'), findsWidgets);
     expect(find.text('分类占比'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('每日趋势'),
+      220,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(find.text('每日趋势'), findsOneWidget);
 
     // 有金额的类别显示
@@ -565,21 +574,26 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('统计'));
+    await tester.tap(find.byKey(const ValueKey('chapter-洞察')));
     await tester.pumpAndSettle();
 
     // 展开前看不到备注
     expect(find.text('拉面'), findsNothing);
 
     // 点「餐饮」展开：有金额的小类别 + 无小类别账目（备注兜底）
-    await tester.tap(find.text('餐饮'));
+    await tester.drag(
+      find.byType(Scrollable).last,
+      const Offset(0, -360),
+    );
+    await tester.pumpAndSettle();
+    await tapVisible(tester, find.text('餐饮'));
     await tester.pumpAndSettle();
     expect(find.text('拉面'), findsOneWidget, reason: '无小类别 → 显示备注');
     expect(find.text('正餐'), findsOneWidget, reason: '有金额的小类别合计行');
     expect(find.text('小吃零食'), findsNothing, reason: '¥0 小类别不显示');
 
     // 再点收起
-    await tester.tap(find.text('餐饮'));
+    await tapVisible(tester, find.text('餐饮'));
     await tester.pumpAndSettle();
     expect(find.text('拉面'), findsNothing);
   });

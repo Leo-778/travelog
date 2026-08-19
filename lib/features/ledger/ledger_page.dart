@@ -1,5 +1,4 @@
-/// 账本主页：总览读数块 + 时间线/统计 Tab + 记账入口。
-/// 设计：读数块（小标签 + 大等宽数字）+ 时间主线（今天橙点）。
+/// 旅行详情：统一总览 + 账目 / 洞察 / 报告三章 + 记账入口。
 /// 右上角菜单：修改名称 / 导出 CSV / 归档 / 删除。
 /// 币种一律使用「设置 → 默认币种」。
 library;
@@ -7,6 +6,7 @@ library;
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' as cupertino;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -19,7 +19,10 @@ import '../../core/grouping.dart';
 import '../../core/models.dart';
 import '../../core/money_format.dart';
 import '../../shared/app_icon.dart';
+import '../../ui/components/chapter_switcher.dart';
+import '../../ui/foundation/travel_tokens.dart';
 import 'expense_entry_page.dart';
+import 'report_page.dart';
 import 'stats_view.dart';
 
 class LedgerPage extends ConsumerWidget {
@@ -35,9 +38,8 @@ class LedgerPage extends ConsumerWidget {
     final baseCurrency = ref.watch(defaultCurrencyProvider);
 
     return tripAsync.when(
-      loading: () => const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      ),
+      loading: () =>
+          const Scaffold(body: Center(child: CircularProgressIndicator())),
       error: (e, _) => Scaffold(body: Center(child: Text('加载失败：$e'))),
       data: (trip) {
         if (trip == null) {
@@ -50,51 +52,63 @@ class LedgerPage extends ConsumerWidget {
         };
 
         return DefaultTabController(
-          length: 2,
+          length: 3,
           child: Scaffold(
-            appBar: AppBar(
-              title: Text(trip.title),
-              actions: [
-                IconButton(
-                  tooltip: '旅行报告',
-                  icon: const Icon(Icons.image_outlined),
-                  onPressed: () => context.push('/trip/$tripId/report'),
-                ),
-                IconButton(
-                  tooltip: '更多',
-                  icon: const Icon(Icons.more_vert),
-                  onPressed: () => _showActions(context, ref, trip),
-                ),
-              ],
-            ),
-            body: Column(
-              children: [
-                _OverviewPanel(
-                  trip: trip,
-                  expenses: expenses,
-                  baseCurrency: baseCurrency,
-                ),
-                const TabBar(
-                  tabs: [Tab(text: '时间线'), Tab(text: '统计')],
-                ),
-                Expanded(
-                  child: TabBarView(
-                    children: [
-                      _TimelineView(
-                        trip: trip,
-                        expenses: expenses,
-                        categories: categories,
-                        baseCurrency: baseCurrency,
-                      ),
-                      StatsView(
-                        expenses: expenses,
-                        categories: categories,
-                        baseCurrency: baseCurrency,
-                      ),
-                    ],
+            body: SafeArea(
+              child: Column(
+                children: [
+                  _TripTopBar(
+                    title: trip.title,
+                    archived: trip.isArchived,
+                    onBack: () => Navigator.of(context).maybePop(),
+                    onMore: () => _showActions(context, ref, trip),
                   ),
-                ),
-              ],
+                  _OverviewPanel(
+                    trip: trip,
+                    expenses: expenses,
+                    baseCurrency: baseCurrency,
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      TravelSpacing.md,
+                      TravelSpacing.xs,
+                      TravelSpacing.md,
+                      TravelSpacing.sm,
+                    ),
+                    child: Builder(
+                      builder: (context) => ChapterSwitcher(
+                        controller: DefaultTabController.of(context),
+                        labels: const ['账目', '洞察', '报告'],
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: TabBarView(
+                      children: [
+                        _TimelineView(
+                          trip: trip,
+                          expenses: expenses,
+                          categories: categories,
+                          baseCurrency: baseCurrency,
+                        ),
+                        StatsView(
+                          expenses: expenses,
+                          categories: categories,
+                          baseCurrency: baseCurrency,
+                        ),
+                        _ReportChapter(
+                          trip: trip,
+                          expenses: expenses,
+                          categories: categories,
+                          baseCurrency: baseCurrency,
+                          onOpenExport: () =>
+                              context.push('/trip/$tripId/report'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
             floatingActionButton: trip.isArchived
                 ? null
@@ -106,7 +120,11 @@ class LedgerPage extends ConsumerWidget {
   }
 
   /// 自定义底部操作面板（替代原生 PopupMenuButton 下拉）。
-  Future<void> _showActions(BuildContext context, WidgetRef ref, Trip trip) async {
+  Future<void> _showActions(
+    BuildContext context,
+    WidgetRef ref,
+    Trip trip,
+  ) async {
     final action = await showModalBottomSheet<String>(
       context: context,
       builder: (context) => SafeArea(
@@ -118,10 +136,9 @@ class LedgerPage extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 10),
               child: Text(
                 '账本操作',
-                style: Theme.of(context)
-                    .textTheme
-                    .titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w700),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
               ),
             ),
             _SheetActionRow(
@@ -197,33 +214,42 @@ class LedgerPage extends ConsumerWidget {
     ref.invalidate(tripsProvider);
   }
 
-  Future<void> _exportCsv(BuildContext context, WidgetRef ref, Trip trip) async {
-    final expenses =
-        await ref.read(expenseRepositoryProvider).getByTrip(trip.id);
+  Future<void> _exportCsv(
+    BuildContext context,
+    WidgetRef ref,
+    Trip trip,
+  ) async {
+    final expenses = await ref
+        .read(expenseRepositoryProvider)
+        .getByTrip(trip.id);
     if (!context.mounted) return;
     if (expenses.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('还没有账目可导出')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('还没有账目可导出')));
       return;
     }
-    final categories =
-        await ref.read(categoryRepositoryProvider).getAllAsMap();
+    final categories = await ref.read(categoryRepositoryProvider).getAllAsMap();
     final csv = buildExpensesCsv(expenses: expenses, categories: categories);
     final bytes = utf8.encode(csv);
-    await Share.shareXFiles(
-      [XFile.fromData(bytes, mimeType: 'text/csv', name: '${trip.title}-账目.csv')],
-      text: '${trip.title} 账目导出',
-    );
+    await Share.shareXFiles([
+      XFile.fromData(bytes, mimeType: 'text/csv', name: '${trip.title}-账目.csv'),
+    ], text: '${trip.title} 账目导出');
   }
 
   Future<void> _toggleArchived(WidgetRef ref, Trip trip) async {
-    await ref.read(tripRepositoryProvider).setArchived(trip.id, !trip.isArchived);
+    await ref
+        .read(tripRepositoryProvider)
+        .setArchived(trip.id, !trip.isArchived);
     ref.invalidate(tripProvider(trip.id));
     ref.invalidate(tripsProvider);
   }
 
-  Future<void> _deleteTrip(BuildContext context, WidgetRef ref, Trip trip) async {
+  Future<void> _deleteTrip(
+    BuildContext context,
+    WidgetRef ref,
+    Trip trip,
+  ) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -253,6 +279,119 @@ class LedgerPage extends ConsumerWidget {
   }
 }
 
+class _TripTopBar extends StatelessWidget {
+  const _TripTopBar({
+    required this.title,
+    required this.archived,
+    required this.onBack,
+    required this.onMore,
+  });
+
+  final String title;
+  final bool archived;
+  final VoidCallback onBack;
+  final VoidCallback onMore;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = appColors(context);
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            TravelSpacing.sm,
+            TravelSpacing.xs,
+            TravelSpacing.sm,
+            TravelSpacing.xxs,
+          ),
+          child: Row(
+            children: [
+              _TopBarAction(
+                tooltip: '返回',
+                icon: Icons.arrow_back_rounded,
+                onPressed: onBack,
+              ),
+              const SizedBox(width: TravelSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      archived ? '已归档旅行' : '旅行账本',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: archived ? colors.ink3 : colors.accent,
+                        letterSpacing: 1.2,
+                      ),
+                    ),
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: TravelSpacing.sm),
+              _TopBarAction(
+                tooltip: '更多',
+                icon: Icons.more_horiz_rounded,
+                onPressed: onMore,
+              ),
+            ],
+          ),
+        ),
+        Positioned(
+          left: 0,
+          top: TravelSpacing.xs,
+          child: Opacity(
+            opacity: 0,
+            child: cupertino.CupertinoNavigationBarBackButton(
+              onPressed: onBack,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _TopBarAction extends StatelessWidget {
+  const _TopBarAction({
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = appColors(context);
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: colors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(TravelRadii.control),
+          side: BorderSide(color: colors.line),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed,
+          child: SizedBox.square(
+            dimension: TravelTouch.minimum,
+            child: Icon(icon, size: 21, color: colors.ink2),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// 总览读数块：小标签 + 大等宽数字 + 元信息行（无渐变）。
 class _OverviewPanel extends StatelessWidget {
   const _OverviewPanel({
@@ -270,56 +409,54 @@ class _OverviewPanel extends StatelessWidget {
     final c = appColors(context);
     final theme = Theme.of(context);
     final total = expenses.fold<int>(0, (a, e) => a + e.myShareMinor);
-    final days = _tripDays(expenses);
+    final days = groupByDay(expenses).length;
     final dailyAvg = days <= 0 ? total : total ~/ days;
 
     return Container(
       width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-      padding: const EdgeInsets.all(18),
+      margin: const EdgeInsets.fromLTRB(
+        TravelSpacing.md,
+        TravelSpacing.xs,
+        TravelSpacing.md,
+        TravelSpacing.xxs,
+      ),
+      padding: const EdgeInsets.all(TravelSpacing.md),
       decoration: BoxDecoration(
-        color: c.surface2,
-        borderRadius: BorderRadius.circular(16),
+        color: c.surface,
+        borderRadius: BorderRadius.circular(TravelRadii.panel),
+        border: Border.all(color: c.line),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            '总花费 · 我的份额',
-            style: TextStyle(fontSize: 12, color: c.ink3),
+          Text('总花费 · 我的份额', style: TextStyle(fontSize: 12, color: c.ink3)),
+          const SizedBox(height: TravelSpacing.xxs),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              formatMoney(total, baseCurrency),
+              style: theme.textTheme.headlineLarge!
+                  .copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.5)
+                  .tabular,
+            ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            formatMoney(total, baseCurrency),
-            style: theme.textTheme.headlineLarge?.copyWith(
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.5,
-            ).tabular,
-          ),
-          const SizedBox(height: 14),
+          const SizedBox(height: TravelSpacing.sm),
           Row(
             children: [
               _MiniStat(
                 label: '日均',
                 value: formatMoney(dailyAvg, baseCurrency),
               ),
-              const SizedBox(width: 22),
+              const SizedBox(width: TravelSpacing.xl),
               _MiniStat(label: '笔数', value: '${expenses.length}'),
-              const SizedBox(width: 22),
-              _MiniStat(label: '天数', value: '$days'),
+              const SizedBox(width: TravelSpacing.xl),
+              _MiniStat(label: '记账日', value: '$days'),
             ],
           ),
         ],
       ),
     );
-  }
-
-  /// 实际记账天数（首笔到最后笔）；无账目为 0。
-  int _tripDays(List<Expense> expenses) {
-    if (expenses.isEmpty) return 0;
-    final first = expenses.first.occurredAtUtc;
-    final last = expenses.last.occurredAtUtc;
-    return last.difference(first).inDays + 1;
   }
 }
 
@@ -336,16 +473,91 @@ class _MiniStat extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: TextStyle(fontSize: 11, color: c.ink3),
-        ),
+        Text(label, style: TextStyle(fontSize: 11, color: c.ink3)),
         const SizedBox(height: 1),
         Text(
           value,
           style: theme.textTheme.titleSmall
               ?.copyWith(fontWeight: FontWeight.w700)
               .tabular,
+        ),
+      ],
+    );
+  }
+}
+
+class _ReportChapter extends StatelessWidget {
+  const _ReportChapter({
+    required this.trip,
+    required this.expenses,
+    required this.categories,
+    required this.baseCurrency,
+    required this.onOpenExport,
+  });
+
+  final Trip trip;
+  final List<Expense> expenses;
+  final Map<int, Category> categories;
+  final String baseCurrency;
+  final VoidCallback onOpenExport;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = appColors(context);
+    if (expenses.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(TravelSpacing.xl),
+          child: Text(
+            '记下第一笔开销后，这里会生成可分享的旅行报告',
+            textAlign: TextAlign.center,
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: colors.ink3),
+          ),
+        ),
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(
+        TravelSpacing.md,
+        TravelSpacing.sm,
+        TravelSpacing.md,
+        TravelSpacing.xxl,
+      ),
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('报告预览', style: Theme.of(context).textTheme.titleLarge),
+                  const SizedBox(height: TravelSpacing.xxs),
+                  Text(
+                    '下一阶段将在这里提供三种模板与图片 / PDF 导出',
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: colors.ink3),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: TravelSpacing.sm),
+            FilledButton(onPressed: onOpenExport, child: const Text('导出')),
+          ],
+        ),
+        const SizedBox(height: TravelSpacing.md),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(TravelRadii.panel),
+          child: ReportContent(
+            trip: trip,
+            expenses: expenses,
+            categories: categories,
+            baseCurrency: baseCurrency,
+            width: double.infinity,
+          ),
         ),
       ],
     );
@@ -380,55 +592,36 @@ class _TimelineViewState extends ConsumerState<_TimelineView> {
 
     if (widget.expenses.isEmpty) {
       return Center(
-        child: Text(
-          '还没有账目，点右下角 + 记一笔',
-          style: TextStyle(color: c.ink3),
-        ),
+        child: Text('还没有账目，点右下角 + 记一笔', style: TextStyle(color: c.ink3)),
       );
     }
 
-    return Stack(
-      children: [
-        // 时间主线：贯穿全屏的竖线（今天节点压在其上）
-        Positioned(
-          left: 37,
-          top: 0,
-          bottom: 0,
-          child: IgnorePointer(
-            child: Container(width: 1, color: c.line),
+    return CustomScrollView(
+      slivers: [
+        for (var i = 0; i < groups.length; i++) ...[
+          SliverPersistentHeader(
+            key: _dayKeys.putIfAbsent(i, () => GlobalKey()),
+            pinned: true,
+            delegate: _DayHeaderDelegate(
+              group: groups[i],
+              isToday: _isToday(groups[i]),
+              baseCurrency: widget.baseCurrency,
+              onJump: () => _openJump(groups),
+            ),
           ),
-        ),
-        CustomScrollView(
-          slivers: [
-            for (var i = 0; i < groups.length; i++) ...[
-              SliverPersistentHeader(
-                key: _dayKeys.putIfAbsent(i, () => GlobalKey()),
-                pinned: true,
-                delegate: _DayHeaderDelegate(
-                  group: groups[i],
-                  isToday: _isToday(groups[i]),
-                  baseCurrency: widget.baseCurrency,
-                  onJump: () => _openJump(groups),
-                ),
-              ),
-              SliverList(
-                delegate: SliverChildBuilderDelegate(
-                  (context, j) {
-                    final expense = groups[i].expenses[j];
-                    return _ExpenseTile(
-                      expense: expense,
-                      category: widget.categories[expense.categoryId],
-                      baseCurrency: widget.baseCurrency,
-                      onTap: () => _onExpenseTap(expense),
-                    );
-                  },
-                  childCount: groups[i].expenses.length,
-                ),
-              ),
-            ],
-            const SliverPadding(padding: EdgeInsets.only(bottom: 120)),
-          ],
-        ),
+          SliverList(
+            delegate: SliverChildBuilderDelegate((context, j) {
+              final expense = groups[i].expenses[j];
+              return _ExpenseTile(
+                expense: expense,
+                category: widget.categories[expense.categoryId],
+                baseCurrency: widget.baseCurrency,
+                onTap: () => _onExpenseTap(expense),
+              );
+            }, childCount: groups[i].expenses.length),
+          ),
+        ],
+        const SliverPadding(padding: EdgeInsets.only(bottom: 120)),
       ],
     );
   }
@@ -458,10 +651,9 @@ class _TimelineViewState extends ConsumerState<_TimelineView> {
                 padding: const EdgeInsets.fromLTRB(20, 18, 20, 10),
                 child: Text(
                   '跳到哪一天',
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w700),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
               // 按月份分组的日列表
@@ -567,9 +759,9 @@ class _TimelineViewState extends ConsumerState<_TimelineView> {
 
   Future<void> _onExpenseTap(Expense expense) async {
     if (widget.trip.isArchived) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('已归档的账本为只读')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('已归档的账本为只读')));
       return;
     }
     await showExpenseEntryPage(
@@ -610,7 +802,7 @@ class _DayHeaderDelegate extends SliverPersistentHeaderDelegate {
   final String baseCurrency;
   final VoidCallback onJump;
 
-  static const _height = 46.0;
+  static const _height = TravelTouch.minimum;
 
   @override
   double get minExtent => _height;
@@ -627,90 +819,75 @@ class _DayHeaderDelegate extends SliverPersistentHeaderDelegate {
     final c = appColors(context);
     final theme = Theme.of(context);
     return Container(
-      color: c.paper, // 吸顶时盖住滚过的行
-      padding: const EdgeInsets.only(left: 20, right: 12),
+      color: c.paper,
+      padding: const EdgeInsets.symmetric(horizontal: TravelSpacing.md),
       child: Row(
         children: [
-          // 节点（中心对齐时间主线 x=38）
-          SizedBox(
-            width: 12,
-            child: Center(
-              child: Container(
-                width: isToday ? 12 : 7,
-                height: isToday ? 12 : 7,
-                decoration: BoxDecoration(
-                  color: isToday ? c.accent : c.ink3.withValues(alpha: 0.45),
-                  shape: BoxShape.circle,
-                  boxShadow: isToday
-                      ? [
-                          BoxShadow(
-                            color: c.accent.withValues(alpha: 0.45),
-                            blurRadius: 7,
-                            spreadRadius: 2,
-                          ),
-                        ]
-                      : null,
+          Expanded(
+            child: Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    '${group.localDate.month}月${group.localDate.day}日 '
+                    '${const ['周一', '周二', '周三', '周四', '周五', '周六', '周日'][group.localDate.weekday - 1]}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: c.ink,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                 ),
-              ),
+                if (isToday) ...[
+                  const SizedBox(width: TravelSpacing.xs),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: TravelSpacing.xs,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: c.accentSoft,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      '今天',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: c.accent,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
-          const SizedBox(width: 10),
-          Text(
-            '${group.localDate.month}月${group.localDate.day}日 '
-            '${const ['周一', '周二', '周三', '周四', '周五', '周六', '周日'][group.localDate.weekday - 1]}',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: isToday ? c.ink : c.ink2,
-            ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            _dayLabel(group),
-            style: TextStyle(fontSize: 11, color: c.ink3),
-          ),
-          if (isToday) ...[
-            const SizedBox(width: 8),
-            Text(
-              '今天',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: c.accent,
-              ),
-            ),
-          ],
-          const Spacer(),
+          const SizedBox(width: TravelSpacing.xs),
           Text(
             formatMoney(group.totalMinor, baseCurrency),
-            style: theme.textTheme.titleSmall
-                ?.copyWith(fontWeight: FontWeight.w700)
+            style: theme.textTheme.titleSmall!
+                .copyWith(fontWeight: FontWeight.w800)
                 .tabular,
           ),
-          const SizedBox(width: 4),
-          InkWell(
-            onTap: onJump,
-            borderRadius: BorderRadius.circular(8),
-            child: Padding(
-              padding: const EdgeInsets.all(6),
-              child: Icon(
-                Icons.calendar_month_outlined,
-                size: 16,
-                color: c.ink3,
+          const SizedBox(width: TravelSpacing.xxs),
+          Semantics(
+            button: true,
+            label: '跳转日期',
+            child: InkWell(
+              onTap: onJump,
+              borderRadius: BorderRadius.circular(TravelRadii.control),
+              child: SizedBox.square(
+                dimension: TravelTouch.minimum,
+                child: Icon(
+                  Icons.calendar_month_outlined,
+                  size: 18,
+                  color: c.ink3,
+                ),
               ),
             ),
           ),
         ],
       ),
     );
-  }
-
-  String _dayLabel(DayGroup group) {
-    final label = group.label;
-    if (label == null) return '';
-    if (label == '出发前') return '· 出发前';
-    if (label == '返程后') return '· 返程后';
-    return '· $label';
   }
 
   @override
@@ -738,11 +915,19 @@ class _ExpenseTile extends StatelessWidget {
     final c = appColors(context);
     final hasSplit = expense.myShareMinor != expense.totalBaseMinor;
     final foreign = expense.currency != baseCurrency;
+    final hasNote = expense.note?.trim().isNotEmpty == true;
+    final primaryLabel = hasNote
+        ? expense.note!.trim()
+        : category?.name ?? '未分类';
 
     return InkWell(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.fromLTRB(36, 12, 20, 12),
+        constraints: const BoxConstraints(minHeight: 68),
+        padding: const EdgeInsets.symmetric(
+          horizontal: TravelSpacing.md,
+          vertical: TravelSpacing.xs,
+        ),
         decoration: BoxDecoration(
           border: Border(bottom: BorderSide(color: c.line)),
         ),
@@ -750,23 +935,24 @@ class _ExpenseTile extends StatelessWidget {
           children: [
             // 分类：圆形底 + 小图标
             Container(
-              width: 36,
-              height: 36,
+              width: TravelTouch.minimum,
+              height: TravelTouch.minimum,
               decoration: BoxDecoration(
                 color: c.surface2,
-                shape: BoxShape.circle,
+                borderRadius: BorderRadius.circular(TravelRadii.tile),
+                border: Border.all(color: c.line),
               ),
               child: Center(
                 child: AppIcon(emoji: category?.icon ?? '📦', size: 17),
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: TravelSpacing.sm),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    category?.name ?? '未分类',
+                    primaryLabel,
                     style: const TextStyle(
                       fontWeight: FontWeight.w600,
                       fontSize: 15,
@@ -775,7 +961,7 @@ class _ExpenseTile extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     [
-                      if (expense.note != null) expense.note!,
+                      if (hasNote) category?.name ?? '未分类',
                       _timeOf(expense),
                       if (hasSplit) _splitTag(expense),
                     ].join(' · '),
@@ -793,7 +979,7 @@ class _ExpenseTile extends StatelessWidget {
                 Text(
                   foreign
                       ? '${formatMoney(expense.amountMinor, expense.currency)} ≈ '
-                          '${formatMoney(expense.totalBaseMinor, baseCurrency)}'
+                            '${formatMoney(expense.totalBaseMinor, baseCurrency)}'
                       : formatMoney(expense.totalBaseMinor, baseCurrency),
                   style: TextStyle(
                     fontSize: 15,
@@ -827,10 +1013,10 @@ class _ExpenseTile extends StatelessWidget {
   }
 
   String _splitTag(Expense e) => switch (e.splitMode) {
-        SplitMode.equal => 'AA',
-        SplitMode.custom => '自定义分摊',
-        SplitMode.solo => '',
-      };
+    SplitMode.equal => 'AA',
+    SplitMode.custom => '自定义分摊',
+    SplitMode.solo => '',
+  };
 }
 
 /// 记一笔 FAB：只属于时间线 Tab（统计页不显示）。
