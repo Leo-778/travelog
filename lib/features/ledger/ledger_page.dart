@@ -19,6 +19,7 @@ import '../../core/grouping.dart';
 import '../../core/models.dart';
 import '../../core/money_format.dart';
 import '../../shared/app_icon.dart';
+import '../../shared/share_origin.dart';
 import '../../ui/components/chapter_switcher.dart';
 import '../../ui/foundation/travel_tokens.dart';
 import 'expense_entry_page.dart';
@@ -222,11 +223,20 @@ class LedgerPage extends ConsumerWidget {
       return;
     }
     final categories = await ref.read(categoryRepositoryProvider).getAllAsMap();
+    if (!context.mounted) return;
     final csv = buildExpensesCsv(expenses: expenses, categories: categories);
     final bytes = utf8.encode(csv);
-    await Share.shareXFiles([
-      XFile.fromData(bytes, mimeType: 'text/csv', name: '${trip.title}-账目.csv'),
-    ], text: '${trip.title} 账目导出');
+    await Share.shareXFiles(
+      [
+        XFile.fromData(
+          bytes,
+          mimeType: 'text/csv',
+          name: '${trip.title}-账目.csv',
+        ),
+      ],
+      text: '${trip.title} 账目导出',
+      sharePositionOrigin: sharePositionOriginFor(context),
+    );
   }
 
   Future<void> _toggleArchived(WidgetRef ref, Trip trip) async {

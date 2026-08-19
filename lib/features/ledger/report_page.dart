@@ -21,6 +21,7 @@ import '../../core/report_pdf.dart';
 import '../../core/report_template.dart';
 import '../../prefs_stub.dart' if (dart.library.html) '../../prefs_web.dart';
 import '../../shared/app_icon.dart';
+import '../../shared/share_origin.dart';
 import '../../ui/foundation/travel_tokens.dart';
 
 const _reportTemplatePreferenceKey = 'report_template';
@@ -73,9 +74,12 @@ class _ReportPageState extends ConsumerState<ReportPage> {
         '${directory.path}${Platform.pathSeparator}${_safeFileName(document.tripTitle)}-${_template.storageKey}.png',
       );
       await file.writeAsBytes(data.buffer.asUint8List(), flush: true);
-      await Share.shareXFiles([
-        XFile(file.path, mimeType: 'image/png'),
-      ], text: '${document.tripTitle} · 旅行花费报告');
+      if (!mounted) return;
+      await Share.shareXFiles(
+        [XFile(file.path, mimeType: 'image/png')],
+        text: '${document.tripTitle} · 旅行花费报告',
+        sharePositionOrigin: sharePositionOriginFor(context),
+      );
     } catch (error) {
       _showExportError('图片导出失败，请重试', error);
     } finally {
@@ -100,9 +104,12 @@ class _ReportPageState extends ConsumerState<ReportPage> {
         '${directory.path}${Platform.pathSeparator}${_safeFileName(document.tripTitle)}-${_template.storageKey}.pdf',
       );
       await file.writeAsBytes(bytes, flush: true);
-      await Share.shareXFiles([
-        XFile(file.path, mimeType: 'application/pdf'),
-      ], text: '${document.tripTitle} · 完整旅行账单');
+      if (!mounted) return;
+      await Share.shareXFiles(
+        [XFile(file.path, mimeType: 'application/pdf')],
+        text: '${document.tripTitle} · 完整旅行账单',
+        sharePositionOrigin: sharePositionOriginFor(context),
+      );
     } catch (error) {
       _showExportError('PDF 导出失败，请重试', error);
     } finally {
