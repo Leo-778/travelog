@@ -11,10 +11,16 @@ import 'package:travelog/data/rate_service.dart';
 import 'package:travelog/data/repositories/memory_repositories.dart';
 
 void main() {
-  Future<MemoryStore> pumpApp(WidgetTester tester) async {
-    // 手机尺寸视口：避免表单/底部弹层内容超出 800x600 默认测试窗口。
-    tester.view.physicalSize = const Size(1080, 2340);
-    tester.view.devicePixelRatio = 1.0;
+  Future<MemoryStore> pumpApp(
+    WidgetTester tester, {
+    Size logicalSize = const Size(390, 844),
+  }) async {
+    // 真实手机逻辑视口，保护单屏记账的宽高约束。
+    tester.view.physicalSize = Size(
+      logicalSize.width * 3,
+      logicalSize.height * 3,
+    );
+    tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.reset);
     SharedPreferences.setMockInitialValues({});
     PackageInfo.setMockInitialValues(
@@ -77,10 +83,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// 在金额输入框（系统键盘）中输入金额。
+  /// 在自定义键盘中逐位输入金额。
   Future<void> tapAmount(WidgetTester tester, String amount) async {
-    await tester.enterText(find.byKey(const ValueKey('amount-input')), amount);
-    await tester.pump();
+    for (final character in amount.characters) {
+      final suffix = character == '.' ? 'decimal' : character;
+      await tester.tap(find.byKey(ValueKey('expense-key-$suffix')));
+      await tester.pump();
+    }
   }
 
   /// 记一笔：键盘输入金额 → 分类 →（可选备注）→ 保存。
@@ -143,6 +152,79 @@ void main() {
     // 时间线出现这笔账（总览卡/日均/小计/账目行均显示该金额）
     expect(find.text('正餐'), findsWidgets);
     expect(find.text('¥400.00'), findsWidgets);
+  });
+
+  testWidgets('quick entry accumulates exactly and remembers category', (
+    tester,
+  ) async {
+    final store = await pumpApp(tester);
+    await createTrip(tester, '连加测试');
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+
+    // 零金额时保存键不可用，草稿页不会退出。
+    await tester.tap(find.byKey(const ValueKey('save-button')));
+    await tester.pump();
+    expect(store.expenses, isEmpty);
+    expect(find.text('记下这一笔'), findsOneWidget);
+
+    await tapAmount(tester, '400');
+    await tester.tap(find.byKey(const ValueKey('expense-key-accumulate')));
+    await tester.pump();
+    expect(find.text('已累加 ¥400.00'), findsOneWidget);
+    await tapAmount(tester, '25');
+    expect(find.byKey(const ValueKey('amount-total')), findsOneWidget);
+    expect(find.text('合计 ¥425.00'), findsOneWidget);
+
+    await tapVisible(tester, find.byKey(const ValueKey('cat-住宿')));
+    await tapVisible(tester, find.byKey(const ValueKey('save-button')));
+    await tester.pumpAndSettle();
+    expect(store.expenses.single.amountMinor, 42500);
+
+    // 下一笔保留上次大类，并直接展示它的子类。
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+    expect(find.text('酒店'), findsOneWidget);
+  });
+
+  testWidgets('quick entry keeps keypad reachable at 320px width', (
+    tester,
+  ) async {
+    await pumpApp(tester, logicalSize: const Size(320, 640));
+    await createTrip(tester, '窄屏测试');
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('amount-display')), findsOneWidget);
+    expect(find.byKey(const ValueKey('save-button')), findsOneWidget);
+    for (final keyName in ['expense-key-1', 'expense-key-00', 'save-button']) {
+      final keySize = tester.getSize(find.byKey(ValueKey(keyName)));
+      expect(keySize.width, greaterThanOrEqualTo(48), reason: keyName);
+      expect(keySize.height, greaterThanOrEqualTo(48), reason: keyName);
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('editing initializes exact amount and preserves note draft', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await createTrip(tester, '编辑测试');
+    await addExpense(tester, '12.34', '餐饮', note: '晚饭');
+
+    await tester.tap(find.textContaining('晚饭').first);
+    await tester.pumpAndSettle();
+    final amount = tester.widget<Text>(
+      find.byKey(const ValueKey('amount-display')),
+    );
+    expect(amount.data, '12.34');
+
+    await tapVisible(tester, find.byKey(const ValueKey('note-button')));
+    await tester.pumpAndSettle();
+    final noteField = tester.widget<TextField>(find.byType(TextField));
+    expect(noteField.controller?.text, '晚饭');
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('quick entry 400 split 4 ways records my share 100', (
@@ -251,6 +333,11 @@ void main() {
     await tester.tap(find.text('货币管理'));
     await tester.pumpAndSettle();
 
+    await tester.scrollUntilVisible(
+      find.text('日元 JPY'),
+      180,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(find.text('日元 JPY'), findsOneWidget);
     expect(find.text('人民币 CNY'), findsOneWidget);
 

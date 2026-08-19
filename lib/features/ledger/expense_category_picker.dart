@@ -48,7 +48,7 @@ class ExpenseCategoryPicker extends ConsumerWidget {
           physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: TravelSpacing.xs,
           crossAxisSpacing: TravelSpacing.xs,
-          childAspectRatio: 1.04,
+          mainAxisExtent: 88,
           children: [
             for (final top in tops)
               _CategoryButton(

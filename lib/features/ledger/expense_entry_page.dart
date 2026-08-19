@@ -1,9 +1,7 @@
-/// 全屏记账页：系统数字键盘 + 大等宽金额输入 + 分类橙点网格。
-/// 录入路径：金额 → 分类 → 保存（3 步内）；连加（累加）保留为按钮。
+/// 全屏快速记账：金额、分类与保存始终位于同一层级。
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
@@ -13,7 +11,10 @@ import '../../core/models.dart';
 import '../../core/money.dart';
 import '../../core/money_format.dart';
 import '../../core/split.dart';
+import '../../ui/foundation/travel_tokens.dart';
+import 'expense_amount_composer.dart';
 import 'expense_category_picker.dart';
+import 'expense_keypad.dart';
 import 'split_sheet.dart';
 
 /// 打开全屏记账页（[initial] 非空即编辑模式），返回是否保存成功。
@@ -41,21 +42,6 @@ Future<bool> showExpenseEntryPage(
   return saved == true;
 }
 
-/// 金额输入格式化：数字 + 一个小数点 + 最多两位小数，整数最多 9 位。
-class _AmountInputFormatter extends TextInputFormatter {
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    var text = newValue.text.replaceAll(',', '');
-    if (text.isEmpty) return newValue.copyWith(text: '');
-    if (!RegExp(r'^\d*\.?\d{0,2}$').hasMatch(text)) return oldValue;
-    if (text.replaceAll('.', '').length > 9) return oldValue;
-    return newValue.copyWith(text: text);
-  }
-}
-
 class ExpenseEntryPage extends ConsumerStatefulWidget {
   const ExpenseEntryPage({
     super.key,
@@ -76,10 +62,7 @@ enum _RateStatus { hidden, loading, ready, failed }
 
 class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
   late final TextEditingController _noteController;
-  late final TextEditingController _amountController;
-
-  /// 已累加金额（分），null 表示未使用累加
-  int? _pendingMinor;
+  late final ExpenseAmountComposer _amountComposer;
 
   int? _categoryId;
   late String _currency;
@@ -96,9 +79,8 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
     super.initState();
     final e = _initial;
     _noteController = TextEditingController(text: e?.note ?? '');
-    _amountController = TextEditingController(
-      text: e == null ? '' : formatMinor(e.amountMinor),
-    )..addListener(_onAmountChanged);
+    _amountComposer = ExpenseAmountComposer(initialMinor: e?.amountMinor ?? 0)
+      ..addListener(_onAmountChanged);
     _categoryId = e?.categoryId ?? ref.read(lastCategoryIdProvider);
     _currency = e?.currency ?? widget.baseCurrency;
     if (e != null && e.currency != widget.baseCurrency) {
@@ -123,26 +105,15 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
   @override
   void dispose() {
     _noteController.dispose();
-    _amountController.dispose();
+    _amountComposer.dispose();
     super.dispose();
   }
 
   // ---------- 金额逻辑 ----------
 
-  int? get _currentMinor {
-    final text = _amountController.text.trim().replaceAll(',', '');
-    if (text.isEmpty) return 0;
-    final v = double.tryParse(text);
-    if (v == null) return null;
-    return (v * 100).round();
-  }
+  int get _currentMinor => _amountComposer.currentMinor;
 
-  /// 最终金额 = 已累加 + 当前输入
-  int? get _amountMinor {
-    final cur = _currentMinor;
-    if (cur == null) return null;
-    return (_pendingMinor ?? 0) + cur;
-  }
+  int get _amountMinor => _amountComposer.totalMinor;
 
   double? get _rate {
     if (_currency == widget.baseCurrency) return 1;
@@ -151,7 +122,7 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
 
   int? get _totalBase {
     final amount = _amountMinor;
-    if (amount == null || amount <= 0) return null;
+    if (amount <= 0) return null;
     final rate = _rate;
     if (rate == null || !(rate > 0)) return null;
     return convertToBase(amount, rate);
@@ -174,15 +145,6 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
           return null;
         }
     }
-  }
-
-  void _accumulate() {
-    final cur = _currentMinor ?? 0;
-    if (cur <= 0) return;
-    setState(() {
-      _pendingMinor = (_pendingMinor ?? 0) + cur;
-      _amountController.clear();
-    });
   }
 
   // ---------- 交互 ----------
@@ -307,8 +269,7 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
     final total = _totalBase;
     final myShare = _myShare;
     final rate = _rate;
-    if (amount == null ||
-        amount <= 0 ||
+    if (amount <= 0 ||
         total == null ||
         myShare == null ||
         rate == null ||
@@ -356,25 +317,32 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
         ]);
     }
 
-    if (_initial == null) {
-      await repo.add(expense, splits);
-    } else {
-      await repo.update(expense, splits);
-    }
-    await rememberCategory(ref, _categoryId!);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      if (_initial == null) {
+        await repo.add(expense, splits);
+      } else {
+        await repo.update(expense, splits);
+      }
+      await rememberCategory(ref, _categoryId!);
 
-    if (!mounted) return;
-    Navigator.of(context).pop(true);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          _split.mode == SplitMode.solo
-              ? '已记一笔 ${formatMoney(myShare, widget.baseCurrency)}'
-              : '已记入我的账本 ${formatMoney(myShare, widget.baseCurrency)}',
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            _split.mode == SplitMode.solo
+                ? '已记一笔 ${formatMoney(myShare, widget.baseCurrency)}'
+                : '已记入我的账本 ${formatMoney(myShare, widget.baseCurrency)}',
+          ),
+          duration: const Duration(seconds: 2),
         ),
-        duration: const Duration(seconds: 2),
-      ),
-    );
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      messenger.showSnackBar(const SnackBar(content: Text('保存失败，请重试')));
+    }
   }
 
   // ---------- UI ----------
@@ -391,22 +359,34 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
       body: SafeArea(
         child: Column(
           children: [
-            // 顶部
             Padding(
-              padding: const EdgeInsets.fromLTRB(8, 4, 12, 0),
+              padding: const EdgeInsets.fromLTRB(
+                TravelSpacing.sm,
+                TravelSpacing.xs,
+                TravelSpacing.md,
+                TravelSpacing.xs,
+              ),
               child: Row(
                 children: [
-                  IconButton(
-                    icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
+                  _CloseButton(onPressed: () => Navigator.of(context).pop()),
                   Expanded(
-                    child: Text(
-                      _initial == null ? '记一笔' : '编辑账目',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                    child: Column(
+                      children: [
+                        Text(
+                          '旅途编辑部',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: c.accent,
+                            letterSpacing: 1.4,
+                          ),
+                        ),
+                        Text(
+                          _initial == null ? '记下这一笔' : '修改这笔开销',
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   _CurrencyButton(
@@ -416,118 +396,133 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
                 ],
               ),
             ),
-            // 金额 + 分类（系统键盘打开时滚动区自适应）
+            Divider(color: c.line),
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                padding: const EdgeInsets.fromLTRB(
+                  TravelSpacing.md,
+                  TravelSpacing.sm,
+                  TravelSpacing.md,
+                  TravelSpacing.lg,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // 金额读数块
-                    Text('金额', style: TextStyle(fontSize: 12, color: c.ink3)),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Text(
-                          currencySymbols[_currency] ?? '$_currency ',
-                          style: TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w700,
-                            color: c.ink3,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: TextField(
-                            key: const ValueKey('amount-input'),
-                            controller: _amountController,
-                            autofocus: true,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            inputFormatters: [_AmountInputFormatter()],
-                            style: TextStyle(
-                              fontSize: 46,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.5,
-                              color: c.ink,
-                            ).tabular,
-                            decoration: const InputDecoration(
-                              hintText: '0.00',
-                              isDense: true,
-                              filled: false,
-                              border: InputBorder.none,
-                              enabledBorder: InputBorder.none,
-                              focusedBorder: InputBorder.none,
-                            ),
-                          ),
-                        ),
-                        if ((_currentMinor ?? 0) > 0)
-                          Padding(
-                            padding: const EdgeInsets.only(left: 8),
-                            child: TextButton.icon(
-                              onPressed: _accumulate,
-                              icon: const Icon(Icons.add, size: 18),
-                              label: const Text('累加'),
-                              style: TextButton.styleFrom(
-                                visualDensity: VisualDensity.compact,
-                                foregroundColor: c.accent,
-                              ),
-                            ),
-                          ),
-                      ],
+                    Text(
+                      '本次开销',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: c.ink3,
+                        letterSpacing: 0.6,
+                      ),
                     ),
-                    // 已累加：可点掉的 chip + 醒目合计（消除"显示 0.00 但金额已累加"的割裂）
-                    if (_pendingMinor != null && _pendingMinor! > 0) ...[
-                      const SizedBox(height: 12),
-                      Row(
+                    const SizedBox(height: TravelSpacing.xs),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: TravelSpacing.md,
+                        vertical: TravelSpacing.sm,
+                      ),
+                      decoration: BoxDecoration(
+                        color: c.surface,
+                        borderRadius: BorderRadius.circular(TravelRadii.panel),
+                        border: Border.all(color: c.line),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
                         children: [
-                          Material(
-                            color: c.accentSoft,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(999),
-                              side: BorderSide(
-                                color: c.accent.withValues(alpha: 0.35),
-                              ),
+                          Text(
+                            currencySymbols[_currency] ?? '$_currency ',
+                            style: theme.textTheme.headlineMedium?.copyWith(
+                              color: c.ink3,
+                              fontWeight: FontWeight.w700,
                             ),
-                            clipBehavior: Clip.antiAlias,
-                            child: InkWell(
-                              onTap: () => setState(() => _pendingMinor = null),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 6,
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      '已累加 ${formatMoney(_pendingMinor!, widget.baseCurrency)}',
-                                      style: TextStyle(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: c.accent,
-                                      ).tabular,
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Icon(
-                                      Icons.close,
-                                      size: 14,
-                                      color: c.accent,
-                                    ),
-                                  ],
+                          ),
+                          const SizedBox(width: TravelSpacing.xs),
+                          Expanded(
+                            child: Semantics(
+                              liveRegion: true,
+                              label:
+                                  '当前金额 ${_amountComposer.displayText} $_currency',
+                              excludeSemantics: true,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  _amountComposer.displayText,
+                                  key: const ValueKey('amount-display'),
+                                  maxLines: 1,
+                                  style: theme.textTheme.displayLarge!
+                                      .copyWith(color: c.ink)
+                                      .tabular,
                                 ),
                               ),
                             ),
                           ),
-                          const SizedBox(width: 12),
+                        ],
+                      ),
+                    ),
+                    if (_amountComposer.hasPending) ...[
+                      const SizedBox(height: TravelSpacing.xs),
+                      Wrap(
+                        spacing: TravelSpacing.sm,
+                        runSpacing: TravelSpacing.xs,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Semantics(
+                            button: true,
+                            label: '清除已累加金额',
+                            child: Material(
+                              color: c.accentSoft,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(
+                                  TravelRadii.control,
+                                ),
+                                side: BorderSide(
+                                  color: c.accent.withValues(alpha: 0.42),
+                                ),
+                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child: InkWell(
+                                onTap: _amountComposer.clearPending,
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minHeight: TravelTouch.minimum,
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: TravelSpacing.sm,
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          '已累加 ${formatMoney(_amountComposer.pendingMinor, _currency)}',
+                                          style: theme.textTheme.labelMedium!
+                                              .copyWith(color: c.accent)
+                                              .tabular,
+                                        ),
+                                        const SizedBox(
+                                          width: TravelSpacing.xxs,
+                                        ),
+                                        Icon(
+                                          Icons.close_rounded,
+                                          size: 16,
+                                          color: c.accent,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
                           Text(
-                            '合计 ${formatMoney(_amountMinor ?? 0, widget.baseCurrency)}',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: c.ink,
-                            ).tabular,
+                            '合计 ${formatMoney(_amountMinor, _currency)}',
+                            key: const ValueKey('amount-total'),
+                            style: theme.textTheme.labelLarge!
+                                .copyWith(color: c.ink)
+                                .tabular,
                           ),
                         ],
                       ),
@@ -640,34 +635,59 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
                 ),
               ),
             ),
-            // 保存栏（系统键盘上方）
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 6, 20, 16),
-              child: FilledButton(
-                key: const ValueKey('save-button'),
-                onPressed: canSave && !_saving ? _save : null,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(54),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                child: _saving
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text(
-                        '保存',
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+            Container(
+              padding: const EdgeInsets.fromLTRB(
+                TravelSpacing.md,
+                TravelSpacing.sm,
+                TravelSpacing.md,
+                TravelSpacing.md,
+              ),
+              decoration: BoxDecoration(
+                color: c.surface,
+                border: Border(top: BorderSide(color: c.line)),
+              ),
+              child: ExpenseKeypad(
+                onDigit: _amountComposer.pressDigit,
+                onDecimal: _amountComposer.pressDecimal,
+                onBackspace: _amountComposer.backspace,
+                onAccumulate: _amountComposer.accumulate,
+                onSave: _save,
+                canAccumulate: _currentMinor > 0,
+                canSave: canSave,
+                saving: _saving,
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CloseButton extends StatelessWidget {
+  const _CloseButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = appColors(context);
+    return Semantics(
+      button: true,
+      label: '关闭',
+      child: Material(
+        color: colors.surface2,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(TravelRadii.control),
+          side: BorderSide(color: colors.line),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed,
+          child: SizedBox.square(
+            dimension: TravelTouch.minimum,
+            child: Icon(Icons.close_rounded, size: 20, color: colors.ink2),
+          ),
         ),
       ),
     );
@@ -692,34 +712,37 @@ class _GhostButton extends StatelessWidget {
     return Material(
       color: c.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(TravelRadii.control),
         side: BorderSide(color: c.line),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onPressed,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 16, color: c.ink2),
-              const SizedBox(width: 5),
-              Flexible(
-                fit: FlexFit.loose,
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: c.ink2,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: TravelTouch.minimum),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: TravelSpacing.xs),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 16, color: c.ink2),
+                const SizedBox(width: TravelSpacing.xxs),
+                Flexible(
+                  fit: FlexFit.loose,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: c.ink2,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -750,15 +773,14 @@ class _GhostIconButton extends StatelessWidget {
       child: Material(
         color: c.surface,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(TravelRadii.control),
           side: BorderSide(color: active ? c.accent : c.line),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onPressed,
-          child: SizedBox(
-            width: 46,
-            height: 44,
+          child: SizedBox.square(
+            dimension: TravelTouch.minimum,
             child: Icon(icon, size: 20, color: active ? c.accent : c.ink2),
           ),
         ),
@@ -783,47 +805,68 @@ class _CurrencyButton extends ConsumerWidget {
         : [value, ...enabled]; // 编辑旧账本时兜底当前币种
     final picked = await showModalBottomSheet<String>(
       context: context,
+      isScrollControlled: true,
       builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 10),
-              child: Text(
-                '选择币种',
-                style: Theme.of(
-                  context,
-                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-              ),
-            ),
-            for (final code in codes)
-              InkWell(
-                onTap: () => Navigator.of(context).pop(code),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 14,
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          currencyLabel(code),
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                      if (code == value)
-                        Icon(Icons.check, size: 20, color: c.accent),
-                    ],
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * 0.72,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 10),
+                child: Text(
+                  '选择币种',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
-            const SizedBox(height: 12),
-          ],
+              Divider(color: c.line),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final code in codes)
+                      InkWell(
+                        onTap: () => Navigator.of(context).pop(code),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            minHeight: TravelTouch.minimum,
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: TravelSpacing.lg,
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    currencyLabel(code),
+                                    style: const TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                                if (code == value)
+                                  Icon(
+                                    Icons.check_rounded,
+                                    size: 20,
+                                    color: c.accent,
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: TravelSpacing.sm),
+            ],
+          ),
         ),
       ),
     );
@@ -837,23 +880,27 @@ class _CurrencyButton extends ConsumerWidget {
       message: '币种',
       child: InkWell(
         onTap: () => _openSheet(context, ref),
-        borderRadius: BorderRadius.circular(10),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: c.surface2,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                zhNameOf(value),
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(width: 2),
-              const Icon(Icons.arrow_drop_down, size: 18),
-            ],
+        borderRadius: BorderRadius.circular(TravelRadii.control),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: TravelTouch.minimum),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: TravelSpacing.sm),
+            decoration: BoxDecoration(
+              color: c.surface2,
+              borderRadius: BorderRadius.circular(TravelRadii.control),
+              border: Border.all(color: c.line),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  zhNameOf(value),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(width: 2),
+                const Icon(Icons.arrow_drop_down, size: 18),
+              ],
+            ),
           ),
         ),
       ),
