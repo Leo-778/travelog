@@ -60,7 +60,7 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('save-button')));
       expect(saves, 0);
-      expect(find.bySemanticsLabel('保存账目'), findsOneWidget);
+      expect(find.bySemanticsLabel('记下'), findsOneWidget);
       for (final keyName in [
         'expense-key-0',
         'expense-key-00',

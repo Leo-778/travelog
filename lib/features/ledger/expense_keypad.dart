@@ -18,6 +18,7 @@ class ExpenseKeypad extends StatelessWidget {
     required this.canAccumulate,
     required this.canSave,
     required this.saving,
+    this.saveLabel = '记下',
   });
 
   final ValueChanged<String> onDigit;
@@ -28,6 +29,7 @@ class ExpenseKeypad extends StatelessWidget {
   final bool canAccumulate;
   final bool canSave;
   final bool saving;
+  final String saveLabel;
 
   static const _keyHeight = 56.0;
 
@@ -73,7 +75,7 @@ class ExpenseKeypad extends StatelessWidget {
           _digit('0'),
           _action(
             keyName: 'save-button',
-            semanticLabel: saving ? '正在保存' : '保存账目',
+            semanticLabel: saving ? '正在保存' : saveLabel,
             onPressed: onSave,
             enabled: canSave && !saving,
             prominent: true,
@@ -84,7 +86,7 @@ class ExpenseKeypad extends StatelessWidget {
                     dimension: 22,
                     child: CircularProgressIndicator(strokeWidth: 2.4),
                   )
-                : const Text('记下'),
+                : Text(saveLabel),
           ),
         ]),
       ],

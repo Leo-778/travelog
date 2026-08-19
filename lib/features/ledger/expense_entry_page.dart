@@ -345,6 +345,14 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
     }
   }
 
+  Future<void> _handlePrimaryAction() async {
+    if (_amountComposer.hasPending && !_amountComposer.isSummed) {
+      _amountComposer.revealSum();
+      return;
+    }
+    await _save();
+  }
+
   // ---------- UI ----------
 
   @override
@@ -409,7 +417,7 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '本次开销',
+                      _amountComposer.isSummed ? '本次合计' : '本次开销',
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: c.ink3,
                         letterSpacing: 0.6,
@@ -651,10 +659,11 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
                 onDecimal: _amountComposer.pressDecimal,
                 onBackspace: _amountComposer.backspace,
                 onAccumulate: _amountComposer.accumulate,
-                onSave: _save,
+                onSave: _handlePrimaryAction,
                 canAccumulate: _currentMinor > 0,
                 canSave: canSave,
                 saving: _saving,
+                saveLabel: _amountComposer.isSummed ? '记录支出' : '记下',
               ),
             ),
           ],

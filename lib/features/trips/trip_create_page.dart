@@ -62,6 +62,7 @@ class _TripCreatePageState extends ConsumerState<TripCreatePage> {
               title: '新旅行',
               eyebrow: 'A NEW CHAPTER',
               onBack: () => Navigator.of(context).maybePop(),
+              showBackButton: false,
             ),
             Expanded(
               child: ListView(

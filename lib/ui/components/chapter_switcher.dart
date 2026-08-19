@@ -1,4 +1,4 @@
-/// Equal-weight navigation for the three chapters inside a trip.
+/// Equal-weight navigation for the chapters inside a trip.
 library;
 
 import 'package:flutter/material.dart';
@@ -65,10 +65,8 @@ class _ChapterSwitcherState extends State<ChapterSwitcher> {
                 key: ValueKey('chapter-${widget.labels[index]}'),
                 label: widget.labels[index],
                 selected: widget.controller.index == index,
-                onPressed: () => widget.controller.animateTo(
-                  index,
-                  duration: Duration.zero,
-                ),
+                onPressed: () =>
+                    widget.controller.animateTo(index, duration: Duration.zero),
               ),
             ),
         ],

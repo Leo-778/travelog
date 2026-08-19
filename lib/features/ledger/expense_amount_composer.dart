@@ -15,6 +15,7 @@ class ExpenseAmountComposer extends ChangeNotifier {
 
   String _input;
   int _pendingMinor = 0;
+  bool _isSummed = false;
 
   String get input => _input;
 
@@ -27,6 +28,10 @@ class ExpenseAmountComposer extends ChangeNotifier {
   int get totalMinor => _pendingMinor + currentMinor;
 
   bool get hasPending => _pendingMinor > 0;
+
+  /// Whether accumulated terms were collapsed into the visible total. This
+  /// creates a deliberate confirmation step before persistence.
+  bool get isSummed => _isSummed;
 
   void pressDigit(String digit) {
     assert(RegExp(r'^(?:\d|00)$').hasMatch(digit));
@@ -51,18 +56,21 @@ class ExpenseAmountComposer extends ChangeNotifier {
 
     final next = _appendDigits(_input, accepted);
     if (next == _input) return;
+    _isSummed = false;
     _input = next;
     notifyListeners();
   }
 
   void pressDecimal() {
     if (_input.contains('.')) return;
+    _isSummed = false;
     _input = _input.isEmpty ? '0.' : '$_input.';
     notifyListeners();
   }
 
   void backspace() {
     if (_input.isEmpty) return;
+    _isSummed = false;
     _input = _input.substring(0, _input.length - 1);
     notifyListeners();
   }
@@ -70,6 +78,7 @@ class ExpenseAmountComposer extends ChangeNotifier {
   bool accumulate() {
     final amount = currentMinor;
     if (amount <= 0) return false;
+    _isSummed = false;
     _pendingMinor += amount;
     _input = '';
     notifyListeners();
@@ -78,8 +87,21 @@ class ExpenseAmountComposer extends ChangeNotifier {
 
   void clearPending() {
     if (_pendingMinor == 0) return;
+    _isSummed = false;
     _pendingMinor = 0;
     notifyListeners();
+  }
+
+  /// Replaces the editable term and pending subtotal with their exact sum.
+  /// Returns false when no accumulated subtotal needs confirmation.
+  bool revealSum() {
+    if (_pendingMinor <= 0 || totalMinor <= 0) return false;
+    final sum = totalMinor;
+    _pendingMinor = 0;
+    _input = _inputFromMinor(sum);
+    _isSummed = true;
+    notifyListeners();
+    return true;
   }
 
   static String _appendDigits(String input, String digits) {

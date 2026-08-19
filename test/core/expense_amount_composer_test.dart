@@ -110,4 +110,25 @@ void main() {
     expect(composer.totalMinor, 200);
     expect(notifications, 1);
   });
+
+  test(
+    'first confirmation reveals exact sum and editing clears confirmation',
+    () {
+      final composer = ExpenseAmountComposer();
+      composer.pressDigit('5');
+      composer.pressDigit('5');
+      expect(composer.accumulate(), isTrue);
+      composer.pressDigit('8');
+      composer.pressDigit('8');
+
+      expect(composer.revealSum(), isTrue);
+      expect(composer.displayText, '143.00');
+      expect(composer.totalMinor, 14300);
+      expect(composer.hasPending, isFalse);
+      expect(composer.isSummed, isTrue);
+
+      composer.backspace();
+      expect(composer.isSummed, isFalse);
+    },
+  );
 }

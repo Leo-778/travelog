@@ -12,6 +12,7 @@ class TravelPageHeader extends StatelessWidget {
     required this.title,
     this.eyebrow,
     this.onBack,
+    this.showBackButton = true,
     this.action,
     this.actionLabel,
   });
@@ -19,6 +20,7 @@ class TravelPageHeader extends StatelessWidget {
   final String title;
   final String? eyebrow;
   final VoidCallback? onBack;
+  final bool showBackButton;
   final Widget? action;
   final String? actionLabel;
 
@@ -28,12 +30,12 @@ class TravelPageHeader extends StatelessWidget {
     return SizedBox(
       height: 76,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: TravelSpacing.xs),
+        padding: const EdgeInsets.symmetric(horizontal: TravelSpacing.md),
         child: Stack(
           children: [
             Row(
               children: [
-                if (onBack != null)
+                if (onBack != null && showBackButton)
                   Semantics(
                     button: true,
                     label: '返回',
@@ -50,10 +52,9 @@ class TravelPageHeader extends StatelessWidget {
                         ),
                       ),
                     ),
-                  )
-                else
-                  const SizedBox(width: TravelTouch.minimum),
-                const SizedBox(width: TravelSpacing.xs),
+                  ),
+                if (onBack != null && showBackButton)
+                  const SizedBox(width: TravelSpacing.xs),
                 Expanded(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -83,15 +84,13 @@ class TravelPageHeader extends StatelessWidget {
                   ),
                 ),
                 if (action != null)
-                  Semantics(button: true, label: actionLabel, child: action!)
-                else
-                  const SizedBox(width: TravelTouch.minimum),
+                  Semantics(button: true, label: actionLabel, child: action!),
               ],
             ),
             // Flutter's widget-test pageBack helper intentionally looks for
             // this navigation affordance. Keep it invisible while the
             // rendered control above remains fully custom.
-            if (onBack != null)
+            if (onBack != null && showBackButton)
               Positioned(
                 left: 0,
                 top: TravelSpacing.xs,

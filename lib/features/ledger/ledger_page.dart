@@ -1,5 +1,5 @@
-/// 旅行详情：统一总览 + 账目 / 洞察 / 报告三章 + 记账入口。
-/// 右上角菜单：修改名称 / 导出 CSV / 归档 / 删除。
+/// 旅行详情：统一总览 + 账目 / 洞察双章节 + 记账入口。
+/// 右上角：报告导出入口与账本操作菜单。
 /// 币种一律使用「设置 → 默认币种」。
 library;
 
@@ -18,13 +18,10 @@ import '../../core/csv_export.dart';
 import '../../core/grouping.dart';
 import '../../core/models.dart';
 import '../../core/money_format.dart';
-import '../../core/report_document.dart';
-import '../../core/report_template.dart';
 import '../../shared/app_icon.dart';
 import '../../ui/components/chapter_switcher.dart';
 import '../../ui/foundation/travel_tokens.dart';
 import 'expense_entry_page.dart';
-import 'report_page.dart';
 import 'stats_view.dart';
 
 class LedgerPage extends ConsumerWidget {
@@ -54,7 +51,7 @@ class LedgerPage extends ConsumerWidget {
         };
 
         return DefaultTabController(
-          length: 3,
+          length: 2,
           child: Scaffold(
             body: SafeArea(
               child: Column(
@@ -63,6 +60,7 @@ class LedgerPage extends ConsumerWidget {
                     title: trip.title,
                     archived: trip.isArchived,
                     onBack: () => Navigator.of(context).maybePop(),
+                    onExport: () => context.push('/trip/$tripId/report'),
                     onMore: () => _showActions(context, ref, trip),
                   ),
                   _OverviewPanel(
@@ -80,7 +78,7 @@ class LedgerPage extends ConsumerWidget {
                     child: Builder(
                       builder: (context) => ChapterSwitcher(
                         controller: DefaultTabController.of(context),
-                        labels: const ['账目', '洞察', '报告'],
+                        labels: const ['账目', '洞察'],
                       ),
                     ),
                   ),
@@ -97,14 +95,6 @@ class LedgerPage extends ConsumerWidget {
                           expenses: expenses,
                           categories: categories,
                           baseCurrency: baseCurrency,
-                        ),
-                        _ReportChapter(
-                          trip: trip,
-                          expenses: expenses,
-                          categories: categories,
-                          baseCurrency: baseCurrency,
-                          onOpenExport: () =>
-                              context.push('/trip/$tripId/report'),
                         ),
                       ],
                     ),
@@ -286,12 +276,14 @@ class _TripTopBar extends StatelessWidget {
     required this.title,
     required this.archived,
     required this.onBack,
+    required this.onExport,
     required this.onMore,
   });
 
   final String title;
   final bool archived;
   final VoidCallback onBack;
+  final VoidCallback onExport;
   final VoidCallback onMore;
 
   @override
@@ -336,6 +328,13 @@ class _TripTopBar extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: TravelSpacing.sm),
+              _TopBarTextAction(
+                key: const ValueKey('export-report-button'),
+                tooltip: '导出旅行报告',
+                label: '导出',
+                onPressed: onExport,
+              ),
+              const SizedBox(width: TravelSpacing.xs),
               _TopBarAction(
                 tooltip: '更多',
                 icon: Icons.more_horiz_rounded,
@@ -355,6 +354,52 @@ class _TripTopBar extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _TopBarTextAction extends StatelessWidget {
+  const _TopBarTextAction({
+    super.key,
+    required this.tooltip,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final String tooltip;
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = appColors(context);
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: colors.ink,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(TravelRadii.control),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minWidth: 58,
+              minHeight: TravelTouch.minimum,
+            ),
+            child: Center(
+              child: Text(
+                label,
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                  color: colors.paper,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -482,89 +527,6 @@ class _MiniStat extends StatelessWidget {
           style: theme.textTheme.titleSmall
               ?.copyWith(fontWeight: FontWeight.w700)
               .tabular,
-        ),
-      ],
-    );
-  }
-}
-
-class _ReportChapter extends StatelessWidget {
-  const _ReportChapter({
-    required this.trip,
-    required this.expenses,
-    required this.categories,
-    required this.baseCurrency,
-    required this.onOpenExport,
-  });
-
-  final Trip trip;
-  final List<Expense> expenses;
-  final Map<int, Category> categories;
-  final String baseCurrency;
-  final VoidCallback onOpenExport;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = appColors(context);
-    if (expenses.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(TravelSpacing.xl),
-          child: Text(
-            '记下第一笔开销后，这里会生成可分享的旅行报告',
-            textAlign: TextAlign.center,
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(color: colors.ink3),
-          ),
-        ),
-      );
-    }
-
-    final document = buildReportDocument(
-      trip: trip,
-      expenses: expenses,
-      categories: categories,
-      baseCurrency: baseCurrency,
-    );
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(
-        TravelSpacing.md,
-        TravelSpacing.sm,
-        TravelSpacing.md,
-        TravelSpacing.xxl,
-      ),
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('报告预览', style: Theme.of(context).textTheme.titleLarge),
-                  const SizedBox(height: TravelSpacing.xxs),
-                  Text(
-                    '三种版面可选；图片展示全部分类，PDF 收录完整明细',
-                    style: Theme.of(
-                      context,
-                    ).textTheme.bodySmall?.copyWith(color: colors.ink3),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: TravelSpacing.sm),
-            FilledButton(onPressed: onOpenExport, child: const Text('导出')),
-          ],
-        ),
-        const SizedBox(height: TravelSpacing.md),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(TravelRadii.panel),
-          child: ReportContent(
-            summary: document.imageSummary,
-            template: ReportTemplate.journeyPoster,
-            width: double.infinity,
-          ),
         ),
       ],
     );

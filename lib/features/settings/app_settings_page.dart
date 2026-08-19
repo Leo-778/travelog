@@ -39,6 +39,7 @@ class AppSettingsPage extends ConsumerWidget {
               title: '设置',
               eyebrow: 'TRAVELOG WORKSPACE',
               onBack: () => Navigator.of(context).maybePop(),
+              showBackButton: false,
             ),
             Expanded(
               child: ListView(

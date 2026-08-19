@@ -131,11 +131,12 @@ void main() {
 
     await createTrip(tester, '东京漫游');
 
-    // 直达三章旅行主页
+    // 旅行主页只保留账目与洞察；报告由右上角导出进入。
     expect(find.text('总花费 · 我的份额'), findsOneWidget);
     expect(find.byKey(const ValueKey('chapter-账目')), findsOneWidget);
     expect(find.byKey(const ValueKey('chapter-洞察')), findsOneWidget);
-    expect(find.byKey(const ValueKey('chapter-报告')), findsOneWidget);
+    expect(find.byKey(const ValueKey('chapter-报告')), findsNothing);
+    expect(find.byKey(const ValueKey('export-report-button')), findsOneWidget);
     expect(find.text('还没有账目，点右下角 + 记一笔'), findsOneWidget);
 
     await tester.tap(find.byType(FloatingActionButton));
@@ -180,6 +181,13 @@ void main() {
     expect(find.text('合计 ¥425.00'), findsOneWidget);
 
     await tapVisible(tester, find.byKey(const ValueKey('cat-住宿')));
+    await tapVisible(tester, find.byKey(const ValueKey('save-button')));
+    await tester.pump();
+    expect(store.expenses, isEmpty);
+    expect(find.text('本次合计'), findsOneWidget);
+    expect(find.text('425.00'), findsOneWidget);
+    expect(find.text('记录支出'), findsOneWidget);
+
     await tapVisible(tester, find.byKey(const ValueKey('save-button')));
     await tester.pumpAndSettle();
     expect(store.expenses.single.amountMinor, 42500);
@@ -273,10 +281,11 @@ void main() {
     await addExpense(tester, '400', '餐饮', note: '晚饭');
     await addExpense(tester, '600', '住宿', note: '酒店');
 
-    await tester.tap(find.byKey(const ValueKey('chapter-报告')));
+    await tester.tap(find.byKey(const ValueKey('export-report-button')));
     await tester.pumpAndSettle();
 
-    expect(find.text('报告预览'), findsOneWidget);
+    expect(find.text('旅行报告'), findsOneWidget);
+    expect(find.text('选择你的版面'), findsOneWidget);
     expect(find.textContaining('总花费（我的份额）'), findsOneWidget);
     expect(find.text('¥1,000.00'), findsWidgets);
     // 图片报告只展示分类汇总；逐笔备注只在 PDF 导出中出现。
@@ -292,7 +301,7 @@ void main() {
     await createTrip(tester, '京都之行');
 
     // 返回首页
-    await tester.pageBack();
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
     // 首页必须显示刚创建的旅行（大卡片 + 列表各一次）
@@ -414,7 +423,7 @@ void main() {
     expect(find.textContaining('默认使用 新西兰元 NZD'), findsOneWidget);
 
     // 返回首页 → 新建旅行页显示默认币种
-    await tester.pageBack();
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     await tester.tap(find.text('创建旅行'));
     await tester.pumpAndSettle();
