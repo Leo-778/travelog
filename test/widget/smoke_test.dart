@@ -30,22 +30,27 @@ void main() {
     final store = MemoryStore()..seedPresetCategories();
     // 汇率服务用 MockClient：1 CNY = 20 JPY（无真实网络）
     final rateService = ExchangeRateService(
-      client: MockClient((request) async => http.Response(
-            '{"result":"success","rates":{"JPY":20.0}}',
-            200,
-            headers: {'content-type': 'application/json'},
-          )),
+      client: MockClient(
+        (request) async => http.Response(
+          '{"result":"success","rates":{"JPY":20.0}}',
+          200,
+          headers: {'content-type': 'application/json'},
+        ),
+      ),
     );
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           tripRepositoryProvider.overrideWithValue(MemoryTripRepository(store)),
-          expenseRepositoryProvider
-              .overrideWithValue(MemoryExpenseRepository(store)),
-          categoryRepositoryProvider
-              .overrideWithValue(MemoryCategoryRepository(store)),
-          exchangeRateRepositoryProvider
-              .overrideWithValue(MemoryExchangeRateRepository(store)),
+          expenseRepositoryProvider.overrideWithValue(
+            MemoryExpenseRepository(store),
+          ),
+          categoryRepositoryProvider.overrideWithValue(
+            MemoryCategoryRepository(store),
+          ),
+          exchangeRateRepositoryProvider.overrideWithValue(
+            MemoryExchangeRateRepository(store),
+          ),
           rateServiceProvider.overrideWithValue(rateService),
         ],
         child: TravelogApp(router: createAppRouter()),
@@ -74,8 +79,7 @@ void main() {
 
   /// 在金额输入框（系统键盘）中输入金额。
   Future<void> tapAmount(WidgetTester tester, String amount) async {
-    await tester.enterText(
-        find.byKey(const ValueKey('amount-input')), amount);
+    await tester.enterText(find.byKey(const ValueKey('amount-input')), amount);
     await tester.pump();
   }
 
@@ -111,9 +115,10 @@ void main() {
     expect(find.text('第一次旅行，\n从一张空白账本开始'), findsOneWidget);
   });
 
-  testWidgets('create trip -> enter ledger -> quick entry 400 solo',
-      (tester) async {
-    await pumpApp(tester);
+  testWidgets('create trip -> enter ledger -> quick entry 400 solo', (
+    tester,
+  ) async {
+    final store = await pumpApp(tester);
 
     await createTrip(tester, '东京漫游');
 
@@ -121,15 +126,28 @@ void main() {
     expect(find.text('总花费 · 我的份额'), findsOneWidget);
     expect(find.text('还没有账目，点右下角 + 记一笔'), findsOneWidget);
 
-    await addExpense(tester, '400', '餐饮');
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+    await tapAmount(tester, '400');
+    await tapVisible(tester, find.byKey(const ValueKey('cat-餐饮')));
+    await tester.pump();
+    expect(find.text('正餐'), findsOneWidget);
+    await tapVisible(tester, find.text('正餐'));
+    await tester.pump();
+    await tapVisible(tester, find.byKey(const ValueKey('save-button')));
+    await tester.pumpAndSettle();
+
+    final mealCategory = store.categories.singleWhere((c) => c.name == '正餐');
+    expect(store.expenses.single.categoryId, mealCategory.id);
 
     // 时间线出现这笔账（总览卡/日均/小计/账目行均显示该金额）
-    expect(find.text('餐饮'), findsWidgets);
+    expect(find.text('正餐'), findsWidgets);
     expect(find.text('¥400.00'), findsWidgets);
   });
 
-  testWidgets('quick entry 400 split 4 ways records my share 100',
-      (tester) async {
+  testWidgets('quick entry 400 split 4 ways records my share 100', (
+    tester,
+  ) async {
     await pumpApp(tester);
 
     await createTrip(tester, '分摊测试');
@@ -179,8 +197,9 @@ void main() {
     expect(find.text('晚饭'), findsOneWidget);
   });
 
-  testWidgets('created trip appears on home after navigating back',
-      (tester) async {
+  testWidgets('created trip appears on home after navigating back', (
+    tester,
+  ) async {
     await pumpApp(tester);
 
     await createTrip(tester, '京都之行');
@@ -194,8 +213,9 @@ void main() {
     expect(find.text('第一次旅行，\n从一张空白账本开始'), findsNothing);
   });
 
-  testWidgets('auto-fetches exchange rate when selecting foreign currency',
-      (tester) async {
+  testWidgets('auto-fetches exchange rate when selecting foreign currency', (
+    tester,
+  ) async {
     await pumpApp(tester);
 
     await createTrip(tester, '汇率测试');
@@ -223,8 +243,7 @@ void main() {
     expect(find.textContaining('≈ ¥50.00'), findsOneWidget);
   });
 
-  testWidgets('currency manager: remove and re-add currencies',
-      (tester) async {
+  testWidgets('currency manager: remove and re-add currencies', (tester) async {
     await pumpApp(tester);
 
     await tester.tap(find.byIcon(Icons.settings_outlined));
@@ -286,8 +305,9 @@ void main() {
     expect(find.text('v0.1.0'), findsOneWidget);
   });
 
-  testWidgets('default currency picked by country search applies to new trip',
-      (tester) async {
+  testWidgets('default currency picked by country search applies to new trip', (
+    tester,
+  ) async {
     await pumpApp(tester);
 
     // 设置 → 默认币种 → 搜"新西兰" → 新西兰元
@@ -309,8 +329,9 @@ void main() {
     expect(find.textContaining('本币 新西兰元 NZD'), findsOneWidget);
   });
 
-  testWidgets('category edit sheet changes subcategory icon and color',
-      (tester) async {
+  testWidgets('category edit sheet changes subcategory icon and color', (
+    tester,
+  ) async {
     final store = await pumpApp(tester);
 
     await tester.tap(find.byIcon(Icons.settings_outlined));
@@ -399,8 +420,9 @@ void main() {
     expect(find.text('第一次旅行，\n从一张空白账本开始'), findsOneWidget);
   });
 
-  testWidgets('home groups trips under year-month header (iOS Notes style)',
-      (tester) async {
+  testWidgets('home groups trips under year-month header (iOS Notes style)', (
+    tester,
+  ) async {
     await pumpApp(tester);
     await createTrip(tester, '本月旅行');
     await tester.pageBack();
@@ -411,8 +433,9 @@ void main() {
     expect(find.text('本月旅行'), findsOneWidget);
   });
 
-  testWidgets('stats tab shows summary and only categories with amount',
-      (tester) async {
+  testWidgets('stats tab shows summary and only categories with amount', (
+    tester,
+  ) async {
     await pumpApp(tester);
     await createTrip(tester, '统计测试');
     await addExpense(tester, '400', '餐饮', note: '晚饭');
@@ -435,8 +458,9 @@ void main() {
     expect(find.text('纪念品'), findsNothing);
   });
 
-  testWidgets('stats category drilldown: subcategories + note fallback',
-      (tester) async {
+  testWidgets('stats category drilldown: subcategories + note fallback', (
+    tester,
+  ) async {
     await pumpApp(tester);
     await createTrip(tester, '下钻测试');
     // 直接记在大类「餐饮」上，带备注（无小类别）

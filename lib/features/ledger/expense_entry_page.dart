@@ -10,10 +10,10 @@ import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/currencies.dart';
 import '../../core/models.dart';
-import '../../shared/app_icon.dart';
 import '../../core/money.dart';
 import '../../core/money_format.dart';
 import '../../core/split.dart';
+import 'expense_category_picker.dart';
 import 'split_sheet.dart';
 
 /// 打开全屏记账页（[initial] 非空即编辑模式），返回是否保存成功。
@@ -96,9 +96,9 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
     super.initState();
     final e = _initial;
     _noteController = TextEditingController(text: e?.note ?? '');
-    _amountController =
-        TextEditingController(text: e == null ? '' : formatMinor(e.amountMinor))
-          ..addListener(_onAmountChanged);
+    _amountController = TextEditingController(
+      text: e == null ? '' : formatMinor(e.amountMinor),
+    )..addListener(_onAmountChanged);
     _categoryId = e?.categoryId ?? ref.read(lastCategoryIdProvider);
     _currency = e?.currency ?? widget.baseCurrency;
     if (e != null && e.currency != widget.baseCurrency) {
@@ -167,10 +167,9 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
         return splitEqual(total, _split.n).myShareMinor;
       case SplitMode.custom:
         try {
-          return splitCustom(
-            total,
-            [for (final o in _split.others) o.amountMinor],
-          );
+          return splitCustom(total, [
+            for (final o in _split.others) o.amountMinor,
+          ]);
         } on ArgumentError {
           return null;
         }
@@ -191,9 +190,9 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
   Future<void> _openSplit() async {
     final total = _totalBase;
     if (total == null || total <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('请先输入金额')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('请先输入金额')));
       return;
     }
     final result = await showSplitSheet(
@@ -260,7 +259,9 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
     });
     if (currency == widget.baseCurrency) return;
     try {
-      final rate = await ref.read(rateResolverProvider).resolveWithRefresh(
+      final rate = await ref
+          .read(rateResolverProvider)
+          .resolveWithRefresh(
             tripId: widget.tripId,
             from: currency,
             to: widget.baseCurrency,
@@ -286,14 +287,15 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
   }
 
   String get _splitSummary => switch (_split.mode) {
-        SplitMode.solo => '我独付',
-        SplitMode.equal => '${_split.n} 人均摊',
-        SplitMode.custom => '自定义 ${_split.others.length} 人',
-      };
+    SplitMode.solo => '我独付',
+    SplitMode.equal => '${_split.n} 人均摊',
+    SplitMode.custom => '自定义 ${_split.others.length} 人',
+  };
 
   String get _dateLabel {
     final now = DateTime.now();
-    final isToday = _occurredAt.year == now.year &&
+    final isToday =
+        _occurredAt.year == now.year &&
         _occurredAt.month == now.month &&
         _occurredAt.day == now.day;
     if (isToday) return '今天';
@@ -402,8 +404,9 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
                     child: Text(
                       _initial == null ? '记一笔' : '编辑账目',
                       textAlign: TextAlign.center,
-                      style: theme.textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.w700),
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                   _CurrencyButton(
@@ -421,10 +424,7 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // 金额读数块
-                    Text(
-                      '金额',
-                      style: TextStyle(fontSize: 12, color: c.ink3),
-                    ),
+                    Text('金额', style: TextStyle(fontSize: 12, color: c.ink3)),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
@@ -492,8 +492,7 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
                             ),
                             clipBehavior: Clip.antiAlias,
                             child: InkWell(
-                              onTap: () =>
-                                  setState(() => _pendingMinor = null),
+                              onTap: () => setState(() => _pendingMinor = null),
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 12,
@@ -511,7 +510,11 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
                                       ).tabular,
                                     ),
                                     const SizedBox(width: 6),
-                                    Icon(Icons.close, size: 14, color: c.accent),
+                                    Icon(
+                                      Icons.close,
+                                      size: 14,
+                                      color: c.accent,
+                                    ),
                                   ],
                                 ),
                               ),
@@ -552,7 +555,7 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
                       ),
                     ),
                     const SizedBox(height: 10),
-                    _CategoryGrid(
+                    ExpenseCategoryPicker(
                       selectedCategoryId: _categoryId,
                       onSelected: (id) => setState(() => _categoryId = id),
                     ),
@@ -619,7 +622,9 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
                               const SizedBox(
                                 width: 16,
                                 height: 16,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
                               )
                             else if (_rateStatus == _RateStatus.failed)
                               TextButton.icon(
@@ -754,11 +759,7 @@ class _GhostIconButton extends StatelessWidget {
           child: SizedBox(
             width: 46,
             height: 44,
-            child: Icon(
-              icon,
-              size: 20,
-              color: active ? c.accent : c.ink2,
-            ),
+            child: Icon(icon, size: 20, color: active ? c.accent : c.ink2),
           ),
         ),
       ),
@@ -791,18 +792,19 @@ class _CurrencyButton extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 10),
               child: Text(
                 '选择币种',
-                style: Theme.of(context)
-                    .textTheme
-                    .titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w700),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
               ),
             ),
             for (final code in codes)
               InkWell(
                 onTap: () => Navigator.of(context).pop(code),
                 child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 14,
+                  ),
                   child: Row(
                     children: [
                       Expanded(
@@ -851,168 +853,6 @@ class _CurrencyButton extends ConsumerWidget {
               ),
               const SizedBox(width: 2),
               const Icon(Icons.arrow_drop_down, size: 18),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// 分类选择：一级分类 4 列圆底图标网格 + 子分类 pills。
-class _CategoryGrid extends ConsumerWidget {
-  const _CategoryGrid({
-    required this.selectedCategoryId,
-    required this.onSelected,
-  });
-
-  final int? selectedCategoryId;
-  final ValueChanged<int> onSelected;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final categories = ref.watch(categoriesProvider).valueOrNull ?? const [];
-    final tops = categories.where((c) => c.parentId == null).toList();
-    final children = categories
-        .where((c) =>
-            c.parentId != null &&
-            (selectedCategoryId == null || c.parentId == selectedCategoryId))
-        .toList();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        GridView.count(
-          crossAxisCount: 4,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 10,
-          crossAxisSpacing: 8,
-          childAspectRatio: 1.0,
-          children: [
-            for (final top in tops)
-              _CategoryButton(
-                key: ValueKey('cat-${top.name}'),
-                category: top,
-                selected: selectedCategoryId == top.id,
-                onTap: () => onSelected(top.id),
-              ),
-          ],
-        ),
-        if (children.isNotEmpty) ...[
-          const SizedBox(height: 4),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              for (final child in children)
-                _SubCategoryChip(
-                  category: child,
-                  selected: selectedCategoryId == child.id,
-                  onTap: () => onSelected(child.id),
-                ),
-            ],
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-class _CategoryButton extends StatelessWidget {
-  const _CategoryButton({
-    super.key,
-    required this.category,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final Category category;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = appColors(context);
-    final raw = category.color.isEmpty
-        ? const Color(0xFF64748B)
-        : colorFromHex(category.color);
-    final tint = raw.withValues(alpha: 0.10);
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        decoration: BoxDecoration(
-          color: selected ? c.accentSoft : tint,
-          borderRadius: BorderRadius.circular(16),
-          border: selected
-              ? Border.all(color: c.accent, width: 1.5)
-              : null,
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            AppIcon(emoji: category.icon, size: 26),
-            const SizedBox(height: 6),
-            Text(
-              category.name,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                color: selected ? c.accent : c.ink2,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// 子分类 pill：选中 = 橙边框 + 橙字。
-class _SubCategoryChip extends StatelessWidget {
-  const _SubCategoryChip({
-    required this.category,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final Category category;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = appColors(context);
-    return Material(
-      color: c.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(999),
-        side: BorderSide(color: selected ? c.accent : c.line),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (category.icon.isNotEmpty) ...[
-                AppIcon(emoji: category.icon, size: 14),
-                const SizedBox(width: 4),
-              ],
-              Text(
-                category.name,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: selected ? c.accent : c.ink2,
-                ),
-              ),
             ],
           ),
         ),
