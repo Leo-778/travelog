@@ -59,11 +59,7 @@ class CategorySettingsPage extends ConsumerWidget {
       body: SafeArea(
         child: Column(
           children: [
-            TravelPageHeader(
-              title: '分类管理',
-              eyebrow: 'EXPENSE VOCABULARY',
-              onBack: () => Navigator.of(context).maybePop(),
-            ),
+            TravelPageHeader(onBack: () => Navigator.of(context).maybePop()),
             Expanded(
               child: categoriesAsync.when(
                 loading: () => const Center(child: CircularProgressIndicator()),

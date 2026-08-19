@@ -21,11 +21,7 @@ class AboutPage extends StatelessWidget {
       body: SafeArea(
         child: Column(
           children: [
-            TravelPageHeader(
-              title: '关于旅账',
-              eyebrow: 'A QUIET LEDGER FOR LOUD JOURNEYS',
-              onBack: () => Navigator.of(context).maybePop(),
-            ),
+            TravelPageHeader(onBack: () => Navigator.of(context).maybePop()),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(

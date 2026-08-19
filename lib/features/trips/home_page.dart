@@ -40,8 +40,6 @@ class HomePage extends ConsumerWidget {
         child: Column(
           children: [
             TravelPageHeader(
-              title: '旅账',
-              eyebrow: 'PERSONAL TRAVEL LEDGER',
               action: InkResponse(
                 onTap: () => context.push('/settings'),
                 radius: 24,
@@ -71,7 +69,6 @@ class HomePage extends ConsumerWidget {
                   return ListView(
                     padding: const EdgeInsets.only(bottom: 96),
                     children: [
-                      _HomeIntro(activeCount: active.length),
                       // 月份主线：最新月份在最前
                       for (final group in groups) ...[
                         _MonthSection(
@@ -120,38 +117,6 @@ class HomePage extends ConsumerWidget {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(TravelRadii.dock),
         ),
-      ),
-    );
-  }
-}
-
-class _HomeIntro extends StatelessWidget {
-  const _HomeIntro({required this.activeCount});
-
-  final int activeCount;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = appColors(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 9, 20, 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Expanded(
-            child: Text(
-              activeCount == 0 ? '把下一段路记下来' : '正在进行的旅程',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: colors.ink2,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-          Text(
-            '$activeCount 本活跃账本',
-            style: TextStyle(color: colors.ink3, fontSize: 11),
-          ),
-        ],
       ),
     );
   }

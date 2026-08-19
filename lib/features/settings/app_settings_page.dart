@@ -35,12 +35,7 @@ class AppSettingsPage extends ConsumerWidget {
       body: SafeArea(
         child: Column(
           children: [
-            TravelPageHeader(
-              title: '设置',
-              eyebrow: 'TRAVELOG WORKSPACE',
-              onBack: () => Navigator.of(context).maybePop(),
-              showBackButton: false,
-            ),
+            TravelPageHeader(onBack: () => Navigator.of(context).maybePop()),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(
