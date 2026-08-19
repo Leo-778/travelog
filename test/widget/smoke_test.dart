@@ -279,7 +279,9 @@ void main() {
     expect(find.text('报告预览'), findsOneWidget);
     expect(find.textContaining('总花费（我的份额）'), findsOneWidget);
     expect(find.text('¥1,000.00'), findsWidgets);
-    expect(find.text('晚饭'), findsOneWidget);
+    // 图片报告只展示分类汇总；逐笔备注只在 PDF 导出中出现。
+    expect(find.text('晚饭'), findsNothing);
+    expect(find.text('餐饮'), findsOneWidget);
   });
 
   testWidgets('created trip appears on home after navigating back', (

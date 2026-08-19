@@ -18,6 +18,8 @@ import '../../core/csv_export.dart';
 import '../../core/grouping.dart';
 import '../../core/models.dart';
 import '../../core/money_format.dart';
+import '../../core/report_document.dart';
+import '../../core/report_template.dart';
 import '../../shared/app_icon.dart';
 import '../../ui/components/chapter_switcher.dart';
 import '../../ui/foundation/travel_tokens.dart';
@@ -519,6 +521,13 @@ class _ReportChapter extends StatelessWidget {
       );
     }
 
+    final document = buildReportDocument(
+      trip: trip,
+      expenses: expenses,
+      categories: categories,
+      baseCurrency: baseCurrency,
+    );
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(
         TravelSpacing.md,
@@ -536,7 +545,7 @@ class _ReportChapter extends StatelessWidget {
                   Text('报告预览', style: Theme.of(context).textTheme.titleLarge),
                   const SizedBox(height: TravelSpacing.xxs),
                   Text(
-                    '下一阶段将在这里提供三种模板与图片 / PDF 导出',
+                    '三种版面可选；图片展示全部分类，PDF 收录完整明细',
                     style: Theme.of(
                       context,
                     ).textTheme.bodySmall?.copyWith(color: colors.ink3),
@@ -552,10 +561,8 @@ class _ReportChapter extends StatelessWidget {
         ClipRRect(
           borderRadius: BorderRadius.circular(TravelRadii.panel),
           child: ReportContent(
-            trip: trip,
-            expenses: expenses,
-            categories: categories,
-            baseCurrency: baseCurrency,
+            summary: document.imageSummary,
+            template: ReportTemplate.journeyPoster,
             width: double.infinity,
           ),
         ),

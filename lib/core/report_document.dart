@@ -183,7 +183,7 @@ ReportDocument buildReportDocument({
   ]);
 
   final itemsByTopCategory = <int?, List<ReportLineItem>>{};
-  final sourceByExpenseId = <int, ReportLineItem>{};
+  final sourceByExpense = <Expense, ReportLineItem>{};
   for (final expense in expenses) {
     final topCategoryId = _topCategoryId(expense.categoryId, categories);
     final actualCategory = categories[expense.categoryId];
@@ -211,7 +211,7 @@ ReportDocument buildReportDocument({
       splitMode: expense.splitMode,
     );
     itemsByTopCategory.putIfAbsent(topCategoryId, () => []).add(item);
-    sourceByExpenseId[expense.id] = item;
+    sourceByExpense[expense] = item;
   }
 
   final groups = <ReportCategoryGroup>[];
@@ -253,7 +253,7 @@ ReportDocument buildReportDocument({
         );
   final highestExpense = insight.highestExpense == null
       ? null
-      : sourceByExpenseId[insight.highestExpense!.id];
+      : sourceByExpense[insight.highestExpense!];
   final imageSummary = ReportImageSummary(
     tripTitle: trip.title,
     destination: trip.destination,
