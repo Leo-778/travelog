@@ -41,6 +41,7 @@ class HomePage extends ConsumerWidget {
           children: [
             TravelPageHeader(
               title: '旅账',
+              eyebrow: 'PERSONAL TRAVEL LEDGER',
               action: InkResponse(
                 onTap: () => context.push('/settings'),
                 radius: 24,

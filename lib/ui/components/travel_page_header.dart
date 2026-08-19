@@ -9,6 +9,7 @@ class TravelPageHeader extends StatelessWidget {
   const TravelPageHeader({
     super.key,
     required this.title,
+    this.eyebrow,
     this.onBack,
     this.showBackButton = true,
     this.action,
@@ -16,6 +17,7 @@ class TravelPageHeader extends StatelessWidget {
   });
 
   final String title;
+  final String? eyebrow;
   final VoidCallback? onBack;
   final bool showBackButton;
   final Widget? action;
@@ -53,14 +55,37 @@ class TravelPageHeader extends StatelessWidget {
                 if (onBack != null && showBackButton)
                   const SizedBox(width: TravelSpacing.xs),
                 Expanded(
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+                  child: eyebrow == null
+                      ? Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w600),
+                        )
+                      : Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              eyebrow!,
+                              style: TextStyle(
+                                color: colors.ink3,
+                                fontSize: 9,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 1.4,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(fontWeight: FontWeight.w600),
+                            ),
+                          ],
+                        ),
                 ),
                 if (action != null)
                   Semantics(button: true, label: actionLabel, child: action!),

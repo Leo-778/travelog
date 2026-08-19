@@ -121,6 +121,7 @@ void main() {
   testWidgets('boots to home with empty state', (tester) async {
     await pumpApp(tester);
     expect(find.text('旅账'), findsOneWidget);
+    expect(find.text('PERSONAL TRAVEL LEDGER'), findsOneWidget);
     expect(find.byIcon(Icons.settings_outlined), findsOneWidget);
     expect(find.text('暂无旅行'), findsOneWidget);
   });
