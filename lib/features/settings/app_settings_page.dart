@@ -35,7 +35,10 @@ class AppSettingsPage extends ConsumerWidget {
       body: SafeArea(
         child: Column(
           children: [
-            TravelPageHeader(onBack: () => Navigator.of(context).maybePop()),
+            TravelPageHeader(
+              title: '设置',
+              onBack: () => Navigator.of(context).maybePop(),
+            ),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(

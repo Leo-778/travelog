@@ -8,12 +8,14 @@ import '../foundation/travel_tokens.dart';
 class TravelPageHeader extends StatelessWidget {
   const TravelPageHeader({
     super.key,
+    required this.title,
     this.onBack,
     this.showBackButton = true,
     this.action,
     this.actionLabel,
   });
 
+  final String title;
   final VoidCallback? onBack;
   final bool showBackButton;
   final Widget? action;
@@ -48,7 +50,18 @@ class TravelPageHeader extends StatelessWidget {
                       ),
                     ),
                   ),
-                const Spacer(),
+                if (onBack != null && showBackButton)
+                  const SizedBox(width: TravelSpacing.xs),
+                Expanded(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
                 if (action != null)
                   Semantics(button: true, label: actionLabel, child: action!),
               ],

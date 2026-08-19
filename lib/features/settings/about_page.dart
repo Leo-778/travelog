@@ -21,7 +21,10 @@ class AboutPage extends StatelessWidget {
       body: SafeArea(
         child: Column(
           children: [
-            TravelPageHeader(onBack: () => Navigator.of(context).maybePop()),
+            TravelPageHeader(
+              title: '关于旅账',
+              onBack: () => Navigator.of(context).maybePop(),
+            ),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(

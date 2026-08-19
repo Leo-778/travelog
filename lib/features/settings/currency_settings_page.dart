@@ -24,7 +24,10 @@ class CurrencySettingsPage extends ConsumerWidget {
       body: SafeArea(
         child: Column(
           children: [
-            TravelPageHeader(onBack: () => Navigator.of(context).maybePop()),
+            TravelPageHeader(
+              title: '货币管理',
+              onBack: () => Navigator.of(context).maybePop(),
+            ),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(

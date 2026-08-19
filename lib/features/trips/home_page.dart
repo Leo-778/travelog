@@ -40,6 +40,7 @@ class HomePage extends ConsumerWidget {
         child: Column(
           children: [
             TravelPageHeader(
+              title: '旅账',
               action: InkResponse(
                 onTap: () => context.push('/settings'),
                 radius: 24,
