@@ -1,11 +1,13 @@
-/// 旅账设计 token 体系（方向契约 v2 · 数据主线）。
+/// 旅账设计 token 体系（方向契约 v3 · 旅途编辑部）。
 ///
-/// - 唯一强调色：落日橙（浅 #E8590C / 按钮 #C2410C，深 #F97316）
-/// - 无器物隐喻：界面 = 时间主线 + 等宽数字 + 间距
+/// - 暖纸色承载旅行温度，数据与操作保持克制
+/// - 系统字体 + 等宽数字，禁止用特殊字体制造旅行感
 /// - 所有页面通过 [AppColors] 取色，禁止硬编码 Colors.white/grey
 library;
 
 import 'package:flutter/material.dart';
+
+import '../ui/foundation/travel_tokens.dart';
 
 /// 设计 token（浅/深两套），通过 ThemeExtension 注入主题。
 class AppColors extends ThemeExtension<AppColors> {
@@ -22,7 +24,7 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.accentSoft,
   });
 
-  /// 页面底色（冷白纸 / 炭黑夜航）
+  /// 页面底色（暖白纸 / 暖炭黑）
   final Color paper;
 
   /// 面板/输入承载面
@@ -53,29 +55,29 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color accentSoft;
 
   static const light = AppColors(
-    paper: Color(0xFFFAFAF9),
-    surface: Color(0xFFFFFFFF),
-    surface2: Color(0xFFF1F2F4),
-    ink: Color(0xFF17181A),
-    ink2: Color(0xFF4B4F55),
-    ink3: Color(0xFF6B7280),
-    line: Color(0xFFE4E6E8),
-    accent: Color(0xFFE8590C),
-    accentStrong: Color(0xFFC2410C),
-    accentSoft: Color(0xFFFBF0E8),
+    paper: Color(0xFFF7F2E9),
+    surface: Color(0xFFFFFAF2),
+    surface2: Color(0xFFEEE4D8),
+    ink: Color(0xFF26231F),
+    ink2: Color(0xFF5F574F),
+    ink3: Color(0xFF756D64),
+    line: Color(0xFFD9CFC1),
+    accent: Color(0xFFD85A2A),
+    accentStrong: Color(0xFFB83C0B),
+    accentSoft: Color(0xFFFFE4D4),
   );
 
   static const dark = AppColors(
-    paper: Color(0xFF0E1114),
-    surface: Color(0xFF161A1F),
-    surface2: Color(0xFF1D232B),
-    ink: Color(0xFFE8EAED),
-    ink2: Color(0xFFB0B6BD),
-    ink3: Color(0xFF9AA0A6),
-    line: Color(0xFF262D36),
-    accent: Color(0xFFF97316),
-    accentStrong: Color(0xFFF97316),
-    accentSoft: Color(0xFF2A1A10),
+    paper: Color(0xFF171410),
+    surface: Color(0xFF211D18),
+    surface2: Color(0xFF2B251F),
+    ink: Color(0xFFF4EDE5),
+    ink2: Color(0xFFD0C5B9),
+    ink3: Color(0xFFABA095),
+    line: Color(0xFF3A332C),
+    accent: Color(0xFFFF8A55),
+    accentStrong: Color(0xFFD95A22),
+    accentSoft: Color(0xFF3C2419),
   );
 
   @override
@@ -144,31 +146,31 @@ Color colorFromHex(String hex, {Color fallback = const Color(0xFF64748B)}) {
 
 /// 数据色治理：把用户自定义的饱和色向中性灰融合，避免图表像糖豆。
 /// 保持色相可辨识，但压住饱和度，与品牌单强调色共存。
-Color mutedCategory(Color c) =>
-    Color.lerp(c, const Color(0xFF9AA0A6), 0.30)!;
+Color mutedCategory(Color c) => Color.lerp(c, const Color(0xFF9B8F84), 0.30)!;
 
 ThemeData buildAppTheme(Brightness brightness) {
   final dark = brightness == Brightness.dark;
   final a = dark ? AppColors.dark : AppColors.light;
 
-  final scheme = ColorScheme.fromSeed(
-    seedColor: a.accent,
-    brightness: brightness,
-  ).copyWith(
-    primary: a.accentStrong,
-    onPrimary: Colors.white,
-    secondary: a.accent,
-    onSecondary: Colors.white,
-    surface: a.paper,
-    onSurface: a.ink,
-    onSurfaceVariant: a.ink2,
-    outline: a.line,
-    outlineVariant: a.line,
-    surfaceContainerHighest: a.surface2,
-    primaryContainer: a.accentSoft,
-    onPrimaryContainer: a.accent,
-    error: dark ? const Color(0xFFFF8A80) : const Color(0xFFC62828),
-  );
+  final scheme =
+      ColorScheme.fromSeed(
+        seedColor: a.accent,
+        brightness: brightness,
+      ).copyWith(
+        primary: a.accentStrong,
+        onPrimary: dark ? const Color(0xFF1B120E) : Colors.white,
+        secondary: a.accent,
+        onSecondary: dark ? const Color(0xFF1B120E) : Colors.white,
+        surface: a.surface,
+        onSurface: a.ink,
+        onSurfaceVariant: a.ink2,
+        outline: a.line,
+        outlineVariant: a.line,
+        surfaceContainerHighest: a.surface2,
+        primaryContainer: a.accentSoft,
+        onPrimaryContainer: a.accent,
+        error: dark ? const Color(0xFFFF9A91) : const Color(0xFFB3261E),
+      );
 
   final base = ThemeData(
     useMaterial3: true,
@@ -176,8 +178,71 @@ ThemeData buildAppTheme(Brightness brightness) {
     colorScheme: scheme,
   );
 
+  final textTheme = base.textTheme.copyWith(
+    displayLarge: base.textTheme.displayLarge?.copyWith(
+      fontSize: 46,
+      fontWeight: FontWeight.w800,
+      letterSpacing: -1.2,
+      color: a.ink,
+    ),
+    headlineLarge: base.textTheme.headlineLarge?.copyWith(
+      fontSize: 34,
+      fontWeight: FontWeight.w800,
+      letterSpacing: -0.8,
+      color: a.ink,
+    ),
+    headlineMedium: base.textTheme.headlineMedium?.copyWith(
+      fontSize: 28,
+      fontWeight: FontWeight.w800,
+      color: a.ink,
+    ),
+    titleLarge: base.textTheme.titleLarge?.copyWith(
+      fontSize: 22,
+      fontWeight: FontWeight.w700,
+      color: a.ink,
+    ),
+    titleMedium: base.textTheme.titleMedium?.copyWith(
+      fontSize: 16,
+      fontWeight: FontWeight.w700,
+      color: a.ink,
+    ),
+    titleSmall: base.textTheme.titleSmall?.copyWith(
+      fontSize: 14,
+      fontWeight: FontWeight.w700,
+      color: a.ink,
+    ),
+    bodyLarge: base.textTheme.bodyLarge?.copyWith(
+      fontSize: 16,
+      height: 1.45,
+      color: a.ink,
+    ),
+    bodyMedium: base.textTheme.bodyMedium?.copyWith(
+      fontSize: 14,
+      height: 1.45,
+      color: a.ink,
+    ),
+    bodySmall: base.textTheme.bodySmall?.copyWith(
+      fontSize: 12,
+      height: 1.4,
+      color: a.ink3,
+    ),
+    labelLarge: base.textTheme.labelLarge?.copyWith(
+      fontSize: 15,
+      fontWeight: FontWeight.w700,
+    ),
+    labelMedium: base.textTheme.labelMedium?.copyWith(
+      fontSize: 13,
+      fontWeight: FontWeight.w600,
+    ),
+    labelSmall: base.textTheme.labelSmall?.copyWith(
+      fontSize: 12,
+      fontWeight: FontWeight.w600,
+    ),
+  );
+
   return base.copyWith(
     scaffoldBackgroundColor: a.paper,
+    textTheme: textTheme,
     extensions: [a],
     appBarTheme: AppBarTheme(
       backgroundColor: Colors.transparent,
@@ -185,8 +250,8 @@ ThemeData buildAppTheme(Brightness brightness) {
       scrolledUnderElevation: 0,
       centerTitle: true,
       titleTextStyle: TextStyle(
-        fontSize: 17,
-        fontWeight: FontWeight.w700,
+        fontSize: 18,
+        fontWeight: FontWeight.w800,
         color: a.ink,
       ),
       iconTheme: IconThemeData(color: a.ink),
@@ -195,41 +260,40 @@ ThemeData buildAppTheme(Brightness brightness) {
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: a.accentStrong,
-        foregroundColor: Colors.white,
-        minimumSize: const Size(0, 48),
+        foregroundColor: dark ? const Color(0xFF1B120E) : Colors.white,
+        minimumSize: const Size(0, TravelTouch.minimum),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(TravelRadii.tile),
         ),
         textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
       ),
     ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
       backgroundColor: a.accentStrong,
-      foregroundColor: Colors.white,
-      elevation: 3,
-      focusElevation: 3,
-      hoverElevation: 3,
+      foregroundColor: dark ? const Color(0xFF1B120E) : Colors.white,
+      elevation: 0,
+      focusElevation: 0,
+      hoverElevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(TravelRadii.dock),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: a.surface,
-      contentPadding:
-          const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       labelStyle: TextStyle(fontSize: 14, color: a.ink3),
       hintStyle: TextStyle(fontSize: 14, color: a.ink3),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(TravelRadii.tile),
         borderSide: BorderSide.none,
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(TravelRadii.tile),
         borderSide: BorderSide.none,
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(TravelRadii.tile),
         borderSide: BorderSide(color: a.accent, width: 1.4),
       ),
     ),
@@ -257,8 +321,10 @@ ThemeData buildAppTheme(Brightness brightness) {
       labelColor: a.ink,
       unselectedLabelColor: a.ink3,
       labelStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-      unselectedLabelStyle:
-          const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+      unselectedLabelStyle: const TextStyle(
+        fontSize: 15,
+        fontWeight: FontWeight.w600,
+      ),
       dividerColor: Colors.transparent,
       overlayColor: WidgetStatePropertyAll(Colors.transparent),
     ),
@@ -268,13 +334,15 @@ ThemeData buildAppTheme(Brightness brightness) {
       surfaceTintColor: Colors.transparent,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(TravelRadii.panel),
       ),
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: a.surface,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(TravelRadii.panel),
+      ),
     ),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: a.surface,
@@ -282,18 +350,19 @@ ThemeData buildAppTheme(Brightness brightness) {
       showDragHandle: true,
       dragHandleColor: a.line,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(TravelRadii.panel),
+        ),
       ),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: dark ? const Color(0xFF2A3038) : const Color(0xFF1F2328),
+      backgroundColor: dark ? const Color(0xFF3A332C) : const Color(0xFF302A25),
       contentTextStyle: const TextStyle(color: Colors.white, fontSize: 14),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(TravelRadii.tile),
+      ),
     ),
-    listTileTheme: ListTileThemeData(
-      iconColor: a.ink3,
-      textColor: a.ink,
-    ),
+    listTileTheme: ListTileThemeData(iconColor: a.ink3, textColor: a.ink),
   );
 }
