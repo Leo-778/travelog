@@ -37,14 +37,6 @@ class CurrencySettingsPage extends ConsumerWidget {
                   96,
                 ),
                 children: [
-                  Text(
-                    '记账和选择本币时只显示这里启用的货币；人民币默认保留',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: colors.ink3,
-                      height: 1.45,
-                    ),
-                  ),
-                  const SizedBox(height: TravelSpacing.sm),
                   Container(
                     clipBehavior: Clip.antiAlias,
                     decoration: BoxDecoration(

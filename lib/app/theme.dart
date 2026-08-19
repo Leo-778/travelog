@@ -55,13 +55,13 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color accentSoft;
 
   static const light = AppColors(
-    paper: Color(0xFFF7F2E9),
-    surface: Color(0xFFFFFAF2),
-    surface2: Color(0xFFEEE4D8),
-    ink: Color(0xFF26231F),
-    ink2: Color(0xFF5F574F),
-    ink3: Color(0xFF756D64),
-    line: Color(0xFFD9CFC1),
+    paper: Color(0xFFF5F6F8),
+    surface: Color(0xFFFFFFFF),
+    surface2: Color(0xFFEAEDF1),
+    ink: Color(0xFF181A1D),
+    ink2: Color(0xFF4B515A),
+    ink3: Color(0xFF6B7280),
+    line: Color(0xFFDDE1E6),
     accent: Color(0xFFD85A2A),
     accentStrong: Color(0xFFB83C0B),
     accentSoft: Color(0xFFFFE4D4),
@@ -146,7 +146,7 @@ Color colorFromHex(String hex, {Color fallback = const Color(0xFF64748B)}) {
 
 /// 数据色治理：把用户自定义的饱和色向中性灰融合，避免图表像糖豆。
 /// 保持色相可辨识，但压住饱和度，与品牌单强调色共存。
-Color mutedCategory(Color c) => Color.lerp(c, const Color(0xFF9B8F84), 0.30)!;
+Color mutedCategory(Color c) => Color.lerp(c, const Color(0xFF8B949E), 0.30)!;
 
 ThemeData buildAppTheme(Brightness brightness) {
   final dark = brightness == Brightness.dark;

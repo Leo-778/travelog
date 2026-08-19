@@ -80,13 +80,6 @@ class AboutPage extends StatelessWidget {
                             );
                           },
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '一次旅行，一本独立的账',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colors.ink3,
-                          ),
-                        ),
                       ],
                     ),
                   ),

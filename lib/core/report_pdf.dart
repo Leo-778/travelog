@@ -60,7 +60,7 @@ Future<Uint8List> buildReportPdf({
           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
           children: [
             pw.Text(
-              '旅账 · 一次旅行，一本独立的账',
+              document.tripTitle,
               style: pw.TextStyle(fontSize: 8, color: palette.muted),
             ),
             pw.Text(
@@ -182,11 +182,6 @@ pw.Widget _buildCover(
               ),
             ],
           ),
-        ),
-        pw.SizedBox(height: 11),
-        pw.Text(
-          document.summaryText,
-          style: pw.TextStyle(fontSize: 10, color: palette.ink),
         ),
       ],
     ),

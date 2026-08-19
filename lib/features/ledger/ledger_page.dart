@@ -561,7 +561,7 @@ class _TimelineViewState extends ConsumerState<_TimelineView> {
 
     if (widget.expenses.isEmpty) {
       return Center(
-        child: Text('还没有账目，点右下角 + 记一笔', style: TextStyle(color: c.ink3)),
+        child: Text('暂无账目', style: TextStyle(color: c.ink3)),
       );
     }
 

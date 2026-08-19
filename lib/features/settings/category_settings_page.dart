@@ -79,14 +79,6 @@ class CategorySettingsPage extends ConsumerWidget {
                       96,
                     ),
                     children: [
-                      Text(
-                        '点分类可改图标和颜色；系统预设不可改名/删除；自定义分类被账目使用时需先隐藏',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: colors.ink3,
-                          height: 1.45,
-                        ),
-                      ),
-                      const SizedBox(height: TravelSpacing.sm),
                       for (final top in tops)
                         _CategoryTile(
                           category: top,

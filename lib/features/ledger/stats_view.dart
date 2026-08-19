@@ -56,7 +56,7 @@ class _StatsViewState extends State<StatsView> {
     final c = appColors(context);
     if (widget.expenses.isEmpty) {
       return Center(
-        child: Text('还没有账目，先记一笔吧', style: TextStyle(color: c.ink3)),
+        child: Text('暂无数据', style: TextStyle(color: c.ink3)),
       );
     }
 
@@ -89,8 +89,6 @@ class _StatsViewState extends State<StatsView> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
       children: [
-        _InsightConclusion(text: snapshot.summaryText),
-        const SizedBox(height: 12),
         _InsightMetrics(
           highestExpense: snapshot.highestExpenseValueMinor,
           highestDay: snapshot.highestDay?.valueMinor ?? 0,
@@ -329,42 +327,6 @@ class _StatsViewState extends State<StatsView> {
             baseCurrency: widget.baseCurrency,
           ),
     ];
-  }
-}
-
-class _InsightConclusion extends StatelessWidget {
-  const _InsightConclusion({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = appColors(context);
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colors.accentSoft,
-        borderRadius: BorderRadius.circular(TravelRadii.panel),
-        border: Border.all(color: colors.accent.withValues(alpha: 0.28)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.auto_awesome_rounded, color: colors.accent, size: 22),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              text,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: colors.ink,
-                fontWeight: FontWeight.w800,
-                height: 1.35,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }
 

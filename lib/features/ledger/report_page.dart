@@ -149,99 +149,98 @@ class _ReportPageState extends ConsumerState<ReportPage> {
               title: '旅行报告',
               onBack: () => Navigator.of(context).maybePop(),
             ),
-            Expanded(
-              child: document == null
-                  ? const Center(child: CircularProgressIndicator())
-                  : ListView(
-                      padding: const EdgeInsets.fromLTRB(
-                        TravelSpacing.md,
-                        TravelSpacing.sm,
-                        TravelSpacing.md,
-                        TravelSpacing.xxl,
-                      ),
-                      children: [
-                        Text(
-                          '选择你的版面',
-                          style: Theme.of(context).textTheme.headlineMedium,
-                        ),
-                        const SizedBox(height: TravelSpacing.xxs),
-                        Text(
-                          '同一份完整数据，换一种讲述方式。上次选择会自动保留。',
-                          style: Theme.of(
-                            context,
-                          ).textTheme.bodyMedium?.copyWith(color: colors.ink3),
-                        ),
-                        const SizedBox(height: TravelSpacing.md),
-                        _TemplateSelector(
-                          selected: _template,
-                          onSelected: _selectTemplate,
-                        ),
-                        const SizedBox(height: TravelSpacing.lg),
-                        LayoutBuilder(
-                          builder: (context, constraints) {
-                            final previewWidth = constraints.maxWidth.clamp(
-                              0.0,
-                              380.0,
-                            );
-                            return Center(
-                              child: RepaintBoundary(
-                                key: _reportKey,
-                                child: ReportContent(
-                                  summary: document.imageSummary,
-                                  template: _template,
-                                  width: previewWidth,
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                        const SizedBox(height: TravelSpacing.md),
-                        _ExportNote(categoryCount: document.categories.length),
-                        const SizedBox(height: TravelSpacing.md),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _ExportButton(
-                                icon: Icons.image_outlined,
-                                label: '导出图片',
-                                detail: '单张汇总图',
-                                busy: _exporting == _ExportKind.image,
-                                enabled:
-                                    document.expenseCount > 0 &&
-                                    _exporting == null,
-                                onTap: () => _shareImage(document),
+            if (document == null)
+              const Expanded(child: Center(child: CircularProgressIndicator()))
+            else ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  TravelSpacing.md,
+                  TravelSpacing.xxs,
+                  TravelSpacing.md,
+                  TravelSpacing.sm,
+                ),
+                child: _TemplateSelector(
+                  selected: _template,
+                  onSelected: _selectTemplate,
+                ),
+              ),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(
+                    TravelSpacing.md,
+                    0,
+                    TravelSpacing.md,
+                    TravelSpacing.sm,
+                  ),
+                  children: [
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final previewWidth = constraints.maxWidth.clamp(
+                          0.0,
+                          348.0,
+                        );
+                        return Center(
+                          child: Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: colors.surface2,
+                              borderRadius: BorderRadius.circular(
+                                TravelRadii.panel + 6,
                               ),
                             ),
-                            const SizedBox(width: TravelSpacing.sm),
-                            Expanded(
-                              child: _ExportButton(
-                                icon: Icons.picture_as_pdf_outlined,
-                                label: '导出 PDF',
-                                detail: 'A4 完整明细',
-                                busy: _exporting == _ExportKind.pdf,
-                                enabled:
-                                    document.expenseCount > 0 &&
-                                    _exporting == null,
-                                onTap: () => _sharePdf(document),
+                            child: RepaintBoundary(
+                              key: _reportKey,
+                              child: ReportContent(
+                                summary: document.imageSummary,
+                                template: _template,
+                                width: previewWidth,
                               ),
-                            ),
-                          ],
-                        ),
-                        if (document.expenseCount == 0)
-                          Padding(
-                            padding: const EdgeInsets.only(
-                              top: TravelSpacing.sm,
-                            ),
-                            child: Text(
-                              '还没有账目，记下第一笔后即可导出。',
-                              textAlign: TextAlign.center,
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(color: colors.ink3),
                             ),
                           ),
-                      ],
+                        );
+                      },
                     ),
-            ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.fromLTRB(
+                  TravelSpacing.md,
+                  TravelSpacing.sm,
+                  TravelSpacing.md,
+                  TravelSpacing.sm,
+                ),
+                decoration: BoxDecoration(
+                  color: colors.surface,
+                  border: Border(top: BorderSide(color: colors.line)),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _ExportButton(
+                        icon: Icons.image_outlined,
+                        label: '导出图片',
+                        busy: _exporting == _ExportKind.image,
+                        enabled:
+                            document.expenseCount > 0 && _exporting == null,
+                        onTap: () => _shareImage(document),
+                      ),
+                    ),
+                    const SizedBox(width: TravelSpacing.sm),
+                    Expanded(
+                      child: _ExportButton(
+                        icon: Icons.picture_as_pdf_outlined,
+                        label: '导出 PDF',
+                        busy: _exporting == _ExportKind.pdf,
+                        enabled:
+                            document.expenseCount > 0 && _exporting == null,
+                        onTap: () => _sharePdf(document),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -371,44 +370,10 @@ class _TemplateSelector extends StatelessWidget {
   }
 }
 
-class _ExportNote extends StatelessWidget {
-  const _ExportNote({required this.categoryCount});
-
-  final int categoryCount;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = appColors(context);
-    return Container(
-      padding: const EdgeInsets.all(TravelSpacing.sm),
-      decoration: BoxDecoration(
-        color: colors.accentSoft,
-        borderRadius: BorderRadius.circular(TravelRadii.tile),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.info_outline_rounded, size: 18, color: colors.accent),
-          const SizedBox(width: TravelSpacing.xs),
-          Expanded(
-            child: Text(
-              '图片保留全部 $categoryCount 个非零类别，不含逐笔明细；PDF 会自动分页并收录每一笔账。',
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: colors.ink2, height: 1.45),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _ExportButton extends StatelessWidget {
   const _ExportButton({
     required this.icon,
     required this.label,
-    required this.detail,
     required this.busy,
     required this.enabled,
     required this.onTap,
@@ -416,7 +381,6 @@ class _ExportButton extends StatelessWidget {
 
   final IconData icon;
   final String label;
-  final String detail;
   final bool busy;
   final bool enabled;
   final VoidCallback onTap;
@@ -436,7 +400,7 @@ class _ExportButton extends StatelessWidget {
             borderRadius: BorderRadius.circular(TravelRadii.tile),
             onTap: enabled ? onTap : null,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 66),
+              constraints: const BoxConstraints(minHeight: 52),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: TravelSpacing.sm,
@@ -457,27 +421,12 @@ class _ExportButton extends StatelessWidget {
                       Icon(icon, size: 21, color: colors.paper),
                     const SizedBox(width: TravelSpacing.xs),
                     Expanded(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            busy ? '正在生成' : label,
-                            style: Theme.of(context).textTheme.labelLarge
-                                ?.copyWith(
-                                  color: colors.paper,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                          ),
-                          const SizedBox(height: 1),
-                          Text(
-                            detail,
-                            style: Theme.of(context).textTheme.labelSmall
-                                ?.copyWith(
-                                  color: colors.paper.withValues(alpha: .68),
-                                ),
-                          ),
-                        ],
+                      child: Text(
+                        busy ? '正在生成' : label,
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                          color: colors.paper,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ],
@@ -573,19 +522,6 @@ class ReportContent extends StatelessWidget {
             ],
           ),
         ),
-        Container(
-          color: palette.accent,
-          padding: const EdgeInsets.fromLTRB(22, 13, 22, 14),
-          child: Text(
-            summary.summaryText,
-            style: TextStyle(
-              color: palette.onAccent,
-              fontSize: 14,
-              height: 1.35,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
         Padding(
           padding: const EdgeInsets.fromLTRB(22, 19, 22, 22),
           child: Column(
@@ -602,8 +538,6 @@ class ReportContent extends StatelessWidget {
                 const SizedBox(height: 9),
                 _TrendStrip(summary: summary, palette: palette),
               ],
-              const SizedBox(height: 20),
-              _ReportFooter(palette: palette),
             ],
           ),
         ),
@@ -678,22 +612,10 @@ class ReportContent extends StatelessWidget {
           Container(height: 1, color: palette.ink),
           const SizedBox(height: 13),
           _MetricStrip(summary: summary, palette: palette),
-          const SizedBox(height: 18),
-          Text(
-            summary.summaryText,
-            style: TextStyle(
-              color: palette.ink,
-              fontSize: 12,
-              height: 1.45,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
           if (summary.days.isNotEmpty) ...[
             const SizedBox(height: 15),
             _TrendStrip(summary: summary, palette: palette),
           ],
-          const SizedBox(height: 18),
-          _ReportFooter(palette: palette),
         ],
       ),
     );
@@ -734,24 +656,6 @@ class ReportContent extends StatelessWidget {
             style: TextStyle(fontSize: 11, color: palette.muted),
           ),
           const SizedBox(height: 18),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: palette.panel,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: palette.line),
-            ),
-            child: Text(
-              summary.summaryText,
-              style: TextStyle(
-                color: palette.ink,
-                fontSize: 14,
-                height: 1.35,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-          const SizedBox(height: 18),
           _MetricStrip(summary: summary, palette: palette),
           const SizedBox(height: 21),
           _SectionHeading('SPENDING MAP', palette: palette),
@@ -761,8 +665,6 @@ class ReportContent extends StatelessWidget {
             const SizedBox(height: 20),
             _TrendStrip(summary: summary, palette: palette),
           ],
-          const SizedBox(height: 21),
-          _ReportFooter(palette: palette),
         ],
       ),
     );
@@ -1062,7 +964,7 @@ class _TrendStrip extends StatelessWidget {
               style: TextStyle(fontSize: 8.5, color: palette.muted).tabular,
             ),
             Text(
-              '${summary.days.length} 天消费趋势',
+              '${summary.days.length} 天',
               style: TextStyle(fontSize: 8.5, color: palette.muted),
             ),
             Text(
@@ -1076,80 +978,43 @@ class _TrendStrip extends StatelessWidget {
   }
 }
 
-class _ReportFooter extends StatelessWidget {
-  const _ReportFooter({required this.palette});
-
-  final _ReportPalette palette;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(child: Container(height: 1, color: palette.line)),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 9),
-          child: Text(
-            '旅账 · 一次旅行，一本独立的账',
-            style: TextStyle(
-              color: palette.muted,
-              fontSize: 8.5,
-              letterSpacing: .8,
-            ),
-          ),
-        ),
-        Expanded(child: Container(height: 1, color: palette.line)),
-      ],
-    );
-  }
-}
-
 class _ReportPalette {
   const _ReportPalette({
     required this.background,
-    required this.panel,
     required this.ink,
     required this.muted,
     required this.line,
     required this.accent,
-    required this.onAccent,
   });
 
   final Color background;
-  final Color panel;
   final Color ink;
   final Color muted;
   final Color line;
   final Color accent;
-  final Color onAccent;
 
   static _ReportPalette forTemplate(ReportTemplate template) =>
       switch (template) {
         ReportTemplate.journeyPoster => const _ReportPalette(
-          background: Color(0xFFF7F0E5),
-          panel: Color(0xFFFFFAF2),
-          ink: Color(0xFF2B251F),
-          muted: Color(0xFF756D64),
-          line: Color(0xFFD9CFC1),
+          background: Color(0xFFF7F8FA),
+          ink: Color(0xFF1B1D20),
+          muted: Color(0xFF6B7280),
+          line: Color(0xFFDDE1E6),
           accent: Color(0xFFB83C0B),
-          onAccent: Color(0xFFFFF8F0),
         ),
         ReportTemplate.minimalBill => const _ReportPalette(
           background: Color(0xFFFFFFFF),
-          panel: Color(0xFFF5F5F3),
           ink: Color(0xFF17181A),
           muted: Color(0xFF6B7280),
           line: Color(0xFFD8DADD),
           accent: Color(0xFF17181A),
-          onAccent: Color(0xFFFFFFFF),
         ),
         ReportTemplate.socialStory => const _ReportPalette(
           background: Color(0xFF211B17),
-          panel: Color(0xFF2D251F),
           ink: Color(0xFFF8F2EA),
           muted: Color(0xFFC7B9AA),
           line: Color(0xFF4E4035),
           accent: Color(0xFFFF8A55),
-          onAccent: Color(0xFF211B17),
         ),
       };
 }

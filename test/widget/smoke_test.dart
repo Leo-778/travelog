@@ -122,7 +122,7 @@ void main() {
     await pumpApp(tester);
     expect(find.text('旅账'), findsOneWidget);
     expect(find.byIcon(Icons.settings_outlined), findsOneWidget);
-    expect(find.text('第一次旅行，\n从一张空白账本开始'), findsOneWidget);
+    expect(find.text('暂无旅行'), findsOneWidget);
   });
 
   testWidgets('create trip -> enter ledger -> quick entry 400 solo', (
@@ -138,7 +138,7 @@ void main() {
     expect(find.byKey(const ValueKey('chapter-洞察')), findsOneWidget);
     expect(find.byKey(const ValueKey('chapter-报告')), findsNothing);
     expect(find.byKey(const ValueKey('export-report-button')), findsOneWidget);
-    expect(find.text('还没有账目，点右下角 + 记一笔'), findsOneWidget);
+    expect(find.text('暂无账目'), findsOneWidget);
 
     await tester.tap(find.byType(FloatingActionButton));
     await tester.pumpAndSettle();
@@ -286,7 +286,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('旅行报告'), findsOneWidget);
-    expect(find.text('选择你的版面'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('report-template-minimal_bill')),
+      findsOneWidget,
+    );
     expect(find.textContaining('总花费（我的份额）'), findsOneWidget);
     expect(find.text('¥1,000.00'), findsWidgets);
     // 图片报告只展示分类汇总；逐笔备注只在 PDF 导出中出现。
@@ -307,7 +310,7 @@ void main() {
 
     // 首页必须显示刚创建的旅行（大卡片 + 列表各一次）
     expect(find.text('京都之行'), findsWidgets);
-    expect(find.text('第一次旅行，\n从一张空白账本开始'), findsNothing);
+    expect(find.text('暂无旅行'), findsNothing);
   });
 
   testWidgets('auto-fetches exchange rate when selecting foreign currency', (
@@ -421,7 +424,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.textContaining('新西兰元 NZD'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('默认使用 新西兰元 NZD'), findsOneWidget);
+    expect(find.text('新西兰元 NZD'), findsOneWidget);
 
     // 返回首页 → 新建旅行页显示默认币种
     await tester.binding.handlePopRoute();
@@ -519,7 +522,7 @@ void main() {
     await tester.tap(find.text('删除'));
     await tester.pumpAndSettle();
 
-    expect(find.text('第一次旅行，\n从一张空白账本开始'), findsOneWidget);
+    expect(find.text('暂无旅行'), findsOneWidget);
   });
 
   testWidgets('home groups trips under year-month header (iOS Notes style)', (
@@ -547,8 +550,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('洞察，当前章节'), findsOneWidget);
 
-    // 结论先于数据，两个统计口径均可切换。
-    expect(find.text('这趟旅行花得最多的是住宿，占全部开销的60%'), findsOneWidget);
+    // 两个统计口径均可切换，不显示自动生成的结论文案。
+    expect(find.textContaining('这趟旅行花得最多'), findsNothing);
     expect(find.bySemanticsLabel('我的份额，当前口径'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('账单总额'));
     await tester.pumpAndSettle();

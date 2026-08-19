@@ -130,7 +130,6 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = appColors(context);
     final theme = Theme.of(context);
     return Center(
       child: Padding(
@@ -139,20 +138,11 @@ class _EmptyState extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              '第一次旅行，\n从一张空白账本开始',
+              '暂无旅行',
               textAlign: TextAlign.center,
               style: theme.textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.w700,
                 height: 1.5,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              '记录出发前的机票，\n也记录路上的每一笔。',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: c.ink3,
-                height: 1.6,
               ),
             ),
             const SizedBox(height: 28),
