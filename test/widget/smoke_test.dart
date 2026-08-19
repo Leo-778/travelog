@@ -535,7 +535,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('洞察，当前章节'), findsOneWidget);
 
-    // 三块结构 + 亮点行
+    // 结论先于数据，两个统计口径均可切换。
+    expect(find.text('这趟旅行花得最多的是住宿，占全部开销的60%'), findsOneWidget);
+    expect(find.bySemanticsLabel('我的份额，当前口径'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('账单总额'));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('账单总额，当前口径'), findsOneWidget);
+
+    // 关键数字 + 全部非零类别 + 趋势
     expect(find.textContaining('花最多'), findsWidgets);
     expect(find.textContaining('单笔最高'), findsWidgets);
     expect(find.text('分类占比'), findsOneWidget);
@@ -581,10 +588,7 @@ void main() {
     expect(find.text('拉面'), findsNothing);
 
     // 点「餐饮」展开：有金额的小类别 + 无小类别账目（备注兜底）
-    await tester.drag(
-      find.byType(Scrollable).last,
-      const Offset(0, -360),
-    );
+    await tester.drag(find.byType(Scrollable).last, const Offset(0, -360));
     await tester.pumpAndSettle();
     await tapVisible(tester, find.text('餐饮'));
     await tester.pumpAndSettle();
