@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-09-06T00:00:00+08:00",
+  "title": "Design System: 旅账 · 旅行中心交互样稿",
+  "extensions": {
+    "shadows": [
+      { "name": "device", "value": "0 20px 60px #18223112,0 3px 12px #18223108", "purpose": "桌面设备外壳；430px 以下取消。" },
+      { "name": "sheet", "value": "0 -10px 40px #0c142318", "purpose": "底部面板。" },
+      { "name": "toast", "value": "0 8px 24px #0b132829", "purpose": "保存及撤销提示。" },
+      { "name": "selected-scope", "value": "0 1px 4px #00000008", "purpose": "金额口径选中态。" }
+    ],
+    "motion": [
+      { "name": "button-feedback", "value": "background .16s,transform .16s", "purpose": "主按钮按压 scale(.98)。" },
+      { "name": "sheet-in", "value": "220ms cubic-bezier(.2,.8,.2,1)", "purpose": "translateY(24px) / opacity .6 至原位 / opacity 1。" },
+      { "name": "toast-in", "value": "200ms ease-out", "purpose": "translateY(6px) / opacity 0 至原位 / opacity 1。" },
+      { "name": "reduced-motion", "value": "animation:none;transition:none;scroll-behavior:auto", "purpose": "prefers-reduced-motion:reduce 覆盖全部后代。" }
+    ],
+    "breakpoints": [
+      { "name": "three-device", "value": "min-width:1120px" },
+      { "name": "wide-device", "value": "min-width:1300px" },
+      { "name": "phone", "value": "max-width:430px" },
+      { "name": "compact-phone", "value": "max-width:350px" }
+    ],
+    "layout": {
+      "desktop": "三屏同高 824px；1120px 起每屏宽 350px，1300px 起宽 370px。",
+      "phone": "390px 单屏；430px 以下 height:815px，max-height:calc(100svh - 36px)，min-height:640px。",
+      "workspace": "标签 sticky top:0；tl-scroll 独立滚动；tl-record-dock 位于滚动区外。",
+      "collection": "只有旅行选择、创建和应用偏好，无流水及底栏。",
+      "themeBoundary": "样稿外层固定浅色；App 日夜语义色独立。"
+    },
+    "interaction": {
+      "entryReturn": "entryReturn 保存来源 page/tripId；positions 按 page/tripId/filter 保存滚动，scopes 与 filters 按旅行保留。",
+      "tripIdentity": "activeTripId、设备 tripId、draft.tripId 分离；浏览历史不替换当前旅行。",
+      "analysis": "分类下钻到同一旅行的筛选记录。",
+      "tripDetails": "仅名称、常用消费币种、结束或恢复旅行。",
+      "closeEntry": "未改动直接返回，改动后确认放弃；保存恢复来源并显示具名旅行提示。",
+      "focus": "outline:3px solid var(--tl-accent);outline-offset:3px；面板关闭恢复触发按钮焦点。",
+      "toast": "显示 6000ms；支持撤销；底部偏移 93px。"
+    }
+  }
+}

@@ -24,7 +24,23 @@ Future<bool> showExpenseEntryPage(
   required int tripId,
   required String baseCurrency,
   Expense? initial,
+  String tripTitle = '',
+  String? entryCurrency,
 }) async {
+  final repo = ref.read(expenseRepositoryProvider);
+  List<ExpenseSplit> splits;
+  try {
+    splits = initial == null ? [] : await repo.getSplits(initial.id);
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('消费加载失败，请重试')));
+    }
+    return false;
+  }
+  if (!context.mounted) return false;
+  ScaffoldMessenger.of(context).removeCurrentSnackBar();
   final saved = await Navigator.of(context).push<bool>(
     MaterialPageRoute(
       fullscreenDialog: true,
@@ -32,12 +48,16 @@ Future<bool> showExpenseEntryPage(
         tripId: tripId,
         baseCurrency: baseCurrency,
         initial: initial,
+        initialSplits: splits,
+        tripTitle: tripTitle,
+        entryCurrency: entryCurrency,
       ),
     ),
   );
-  if (saved == true) {
+  if (saved == true && context.mounted) {
     ref.invalidate(expensesProvider(tripId));
     ref.invalidate(tripTotalsProvider);
+    ref.invalidate(tripsProvider);
   }
   return saved == true;
 }
@@ -48,11 +68,17 @@ class ExpenseEntryPage extends ConsumerStatefulWidget {
     required this.tripId,
     required this.baseCurrency,
     this.initial,
+    this.initialSplits = const [],
+    this.tripTitle = '',
+    this.entryCurrency,
   });
 
   final int tripId;
   final String baseCurrency;
   final Expense? initial;
+  final List<ExpenseSplit> initialSplits;
+  final String tripTitle;
+  final String? entryCurrency;
 
   @override
   ConsumerState<ExpenseEntryPage> createState() => _ExpenseEntryPageState();
@@ -71,6 +97,10 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
   late _RateStatus _rateStatus;
   double? _currentRate;
   bool _saving = false;
+  bool _allowPop = false;
+  late final String _originalDraft;
+  late final String _originalSplit;
+  late final int _tzOffset;
 
   Expense? get _initial => widget.initial;
 
@@ -82,7 +112,7 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
     _amountComposer = ExpenseAmountComposer(initialMinor: e?.amountMinor ?? 0)
       ..addListener(_onAmountChanged);
     _categoryId = e?.categoryId ?? ref.read(lastCategoryIdProvider);
-    _currency = e?.currency ?? widget.baseCurrency;
+    _currency = e?.currency ?? widget.entryCurrency ?? widget.baseCurrency;
     if (e != null && e.currency != widget.baseCurrency) {
       _currentRate = e.exchangeRate;
       _rateStatus = _RateStatus.ready;
@@ -90,12 +120,70 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
       _currentRate = null;
       _rateStatus = _RateStatus.hidden;
     }
+    final others = widget.initialSplits.where((s) => !s.isMe).toList();
     _split = e == null || e.splitMode == SplitMode.solo
         ? const SplitConfig.solo()
-        : const SplitConfig.custom([]);
+        : e.splitMode == SplitMode.equal
+        ? SplitConfig.equal(others.length + 1)
+        : SplitConfig.custom([
+            for (final share in others)
+              OtherShare(name: share.memberName, amountMinor: share.shareMinor),
+          ]);
+    _tzOffset = e?.tzOffsetMinutes ?? DateTime.now().timeZoneOffset.inMinutes;
     _occurredAt = e == null
         ? DateTime.now()
         : e.occurredAtUtc.add(Duration(minutes: e.tzOffsetMinutes));
+    _occurredAt = DateTime(
+      _occurredAt.year,
+      _occurredAt.month,
+      _occurredAt.day,
+      _occurredAt.hour,
+      _occurredAt.minute,
+      _occurredAt.second,
+      _occurredAt.millisecond,
+      _occurredAt.microsecond,
+    );
+    _originalSplit = _splitFingerprint;
+    _originalDraft = _draft;
+    if (e == null && _currency != widget.baseCurrency) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _onCurrencyChanged(_currency);
+      });
+    }
+  }
+
+  String get _splitFingerprint =>
+      '${_split.mode}|${_split.n}|${_split.others.map((o) => '${o.name}:${o.amountMinor}').join(',')}';
+
+  String get _draft =>
+      '$_amountMinor|$_categoryId|$_currency|${_noteController.text.trim()}|${_occurredAt.toIso8601String()}|${_split.mode}|${_split.n}|${_split.others.map((o) => '${o.name}:${o.amountMinor}').join(',')}';
+
+  Future<void> _close() async {
+    if (_saving) return;
+    if (_draft != _originalDraft) {
+      final discard = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('放弃这次修改？'),
+          content: const Text('这笔消费还没有保存。'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('继续填写'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('放弃修改'),
+            ),
+          ],
+        ),
+      );
+      if (discard != true || !mounted) return;
+    }
+    setState(() => _allowPop = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Navigator.of(context).pop();
+    });
   }
 
   void _onAmountChanged() {
@@ -125,12 +213,24 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
     if (amount <= 0) return null;
     final rate = _rate;
     if (rate == null || !(rate > 0)) return null;
+    if (_initial != null &&
+        amount == _initial!.amountMinor &&
+        _currency == _initial!.currency) {
+      return _initial!.totalBaseMinor;
+    }
     return convertToBase(amount, rate);
   }
 
   int? get _myShare {
     final total = _totalBase;
     if (total == null) return null;
+    if (_initial != null &&
+        _amountMinor == _initial!.amountMinor &&
+        _currency == _initial!.currency &&
+        _split.mode == _initial!.splitMode &&
+        _splitFingerprint == _originalSplit) {
+      return _initial!.myShareMinor;
+    }
     switch (_split.mode) {
       case SplitMode.solo:
         return total;
@@ -186,6 +286,7 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
   }
 
   Future<void> _editNote() async {
+    final previousNote = _noteController.text;
     final result = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
@@ -207,7 +308,9 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
         ],
       ),
     );
-    if (result == 'ok') setState(() {});
+    if (!mounted) return;
+    if (result != 'ok') _noteController.text = previousNote;
+    setState(() {});
   }
 
   /// 切换币种：缓存秒显示 + 后台静默刷新（失败才提示）。
@@ -265,6 +368,7 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
   }
 
   Future<void> _save() async {
+    if (_saving) return;
     final amount = _amountMinor;
     final total = _totalBase;
     final myShare = _myShare;
@@ -289,11 +393,20 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
       totalBaseMinor: total,
       myShareMinor: myShare,
       splitMode: _split.mode,
-      occurredAtUtc: _occurredAt.toUtc(),
+      occurredAtUtc: DateTime.utc(
+        _occurredAt.year,
+        _occurredAt.month,
+        _occurredAt.day,
+        _occurredAt.hour,
+        _occurredAt.minute,
+        _occurredAt.second,
+        _occurredAt.millisecond,
+        _occurredAt.microsecond,
+      ).subtract(Duration(minutes: _tzOffset)),
       note: _noteController.text.trim().isEmpty
           ? null
           : _noteController.text.trim(),
-      tzOffsetMinutes: DateTime.now().timeZoneOffset.inMinutes,
+      tzOffsetMinutes: _tzOffset,
     );
 
     final splits = <ExpenseSplit>[];
@@ -318,16 +431,30 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
     }
 
     final messenger = ScaffoldMessenger.of(context);
+    final container = ProviderScope.containerOf(context, listen: false);
     try {
+      int savedId;
       if (_initial == null) {
-        await repo.add(expense, splits);
+        savedId = await repo.add(expense, splits);
       } else {
+        savedId = expense.id;
         await repo.update(expense, splits);
       }
-      await rememberCategory(ref, _categoryId!);
+      // 消费已提交后，偏好写入失败不应让用户误以为消费失败并重复提交。
+      if (mounted) {
+        try {
+          await rememberCategory(ref, _categoryId!);
+        } catch (_) {
+          /* 下次仍可记账 */
+        }
+      }
 
       if (!mounted) return;
-      Navigator.of(context).pop(true);
+      setState(() => _allowPop = true);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) Navigator.of(context).pop(true);
+      });
+      messenger.hideCurrentSnackBar();
       messenger.showSnackBar(
         SnackBar(
           content: Text(
@@ -335,7 +462,28 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
                 ? '已记一笔 ${formatMoney(myShare, widget.baseCurrency)}'
                 : '已记入我的账本 ${formatMoney(myShare, widget.baseCurrency)}',
           ),
-          duration: const Duration(seconds: 2),
+          duration: const Duration(seconds: 6),
+          action: SnackBarAction(
+            label: '撤销',
+            onPressed: () async {
+              try {
+                if (_initial == null) {
+                  await repo.delete(savedId);
+                } else {
+                  await repo.update(_initial!, widget.initialSplits);
+                }
+                container.invalidate(expensesProvider(widget.tripId));
+                container.invalidate(tripTotalsProvider);
+                container.invalidate(tripsProvider);
+              } catch (_) {
+                if (messenger.mounted) {
+                  messenger.showSnackBar(
+                    const SnackBar(content: Text('撤销失败，请重试')),
+                  );
+                }
+              }
+            },
+          ),
         ),
       );
     } catch (_) {
@@ -362,311 +510,317 @@ class _ExpenseEntryPageState extends ConsumerState<ExpenseEntryPage> {
     final myShare = _myShare;
     final canSave = myShare != null && myShare > 0 && _categoryId != null;
 
-    return Scaffold(
-      backgroundColor: c.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                TravelSpacing.sm,
-                TravelSpacing.xs,
-                TravelSpacing.md,
-                TravelSpacing.xs,
+    return PopScope(
+      canPop: _allowPop || (!_saving && _draft == _originalDraft),
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _close();
+      },
+      child: Scaffold(
+        backgroundColor: c.paper,
+        body: SafeArea(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  TravelSpacing.sm,
+                  TravelSpacing.xs,
+                  TravelSpacing.md,
+                  TravelSpacing.xs,
+                ),
+                child: Row(
+                  children: [
+                    _CloseButton(onPressed: _close),
+                    Expanded(
+                      child: Column(
+                        children: [
+                          Text(
+                            widget.tripTitle,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: c.accent,
+                              letterSpacing: 1.4,
+                            ),
+                          ),
+                          Text(
+                            _initial == null ? '记一笔' : '编辑消费',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    _CurrencyButton(
+                      value: _currency,
+                      onChanged: _onCurrencyChanged,
+                    ),
+                  ],
+                ),
               ),
-              child: Row(
-                children: [
-                  _CloseButton(onPressed: () => Navigator.of(context).pop()),
-                  Expanded(
-                    child: Column(
-                      children: [
-                        Text(
-                          '旅途编辑部',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: c.accent,
-                            letterSpacing: 1.4,
+
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(
+                    TravelSpacing.md,
+                    TravelSpacing.sm,
+                    TravelSpacing.md,
+                    TravelSpacing.lg,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _amountComposer.isSummed ? '本次合计' : '本次开销',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: c.ink3,
+                          letterSpacing: 0.6,
+                        ),
+                      ),
+                      const SizedBox(height: TravelSpacing.xs),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: TravelSpacing.md,
+                          vertical: TravelSpacing.sm,
+                        ),
+                        decoration: BoxDecoration(color: c.paper),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
+                          children: [
+                            Text(
+                              currencySymbols[_currency] ?? '$_currency ',
+                              style: theme.textTheme.headlineMedium?.copyWith(
+                                color: c.ink3,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(width: TravelSpacing.xs),
+                            Expanded(
+                              child: Semantics(
+                                liveRegion: true,
+                                label:
+                                    '当前金额 ${_amountComposer.displayText} $_currency',
+                                excludeSemantics: true,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    _amountComposer.displayText,
+                                    key: const ValueKey('amount-display'),
+                                    maxLines: 1,
+                                    style: theme.textTheme.displayLarge!
+                                        .copyWith(color: c.ink)
+                                        .tabular,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (_amountComposer.hasPending) ...[
+                        const SizedBox(height: TravelSpacing.xs),
+                        Wrap(
+                          spacing: TravelSpacing.sm,
+                          runSpacing: TravelSpacing.xs,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Semantics(
+                              button: true,
+                              label: '清除已累加金额',
+                              child: Material(
+                                color: c.accentSoft,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(
+                                    TravelRadii.control,
+                                  ),
+                                  side: BorderSide(
+                                    color: c.accent.withValues(alpha: 0.42),
+                                  ),
+                                ),
+                                clipBehavior: Clip.antiAlias,
+                                child: InkWell(
+                                  onTap: _amountComposer.clearPending,
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      minHeight: TravelTouch.minimum,
+                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: TravelSpacing.sm,
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            '已累加 ${formatMoney(_amountComposer.pendingMinor, _currency)}',
+                                            style: theme.textTheme.labelMedium!
+                                                .copyWith(color: c.accent)
+                                                .tabular,
+                                          ),
+                                          const SizedBox(
+                                            width: TravelSpacing.xxs,
+                                          ),
+                                          Icon(
+                                            Icons.close_rounded,
+                                            size: 16,
+                                            color: c.accent,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Text(
+                              '合计 ${formatMoney(_amountMinor, _currency)}',
+                              key: const ValueKey('amount-total'),
+                              style: theme.textTheme.labelLarge!
+                                  .copyWith(color: c.ink)
+                                  .tabular,
+                            ),
+                          ],
+                        ),
+                      ],
+                      if (_split.mode != SplitMode.solo && myShare != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            '记入我的账本 ${formatMoney(myShare, widget.baseCurrency)}',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: c.accent,
+                              fontWeight: FontWeight.w700,
+                            ).tabular,
                           ),
                         ),
-                        Text(
-                          _initial == null ? '记下这一笔' : '修改这笔开销',
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w800,
+                      const SizedBox(height: 14),
+                      // 分类
+                      Text(
+                        '分类',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: c.ink2,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      ExpenseCategoryPicker(
+                        selectedCategoryId: _categoryId,
+                        onSelected: (id) => setState(() => _categoryId = id),
+                      ),
+                      const SizedBox(height: 12),
+                      // 分摊 / 日期 / 备注
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _GhostButton(
+                              onPressed: _openSplit,
+                              icon: Icons.group_outlined,
+                              label: 'AA 分摊 · $_splitSummary',
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          _GhostButton(
+                            onPressed: _pickDate,
+                            icon: Icons.event_outlined,
+                            label: _dateLabel,
+                          ),
+                          const SizedBox(width: 8),
+                          _GhostIconButton(
+                            key: const ValueKey('note-button'),
+                            tooltip: '备注',
+                            onPressed: _editNote,
+                            icon: Icons.edit_note,
+                            active: _noteController.text.trim().isNotEmpty,
+                          ),
+                        ],
+                      ),
+                      // 外币汇率：无感显示（缓存/联网自动获取，不可手输）
+                      if (_currency != widget.baseCurrency) ...[
+                        const SizedBox(height: 10),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: c.surface2,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  switch (_rateStatus) {
+                                    _RateStatus.loading => '汇率获取中…',
+                                    _RateStatus.ready =>
+                                      '汇率 1 $_currency = ${formatRate(_currentRate!)} ${widget.baseCurrency}',
+                                    _RateStatus.failed => '汇率获取失败',
+                                    _RateStatus.hidden => '',
+                                  },
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    color: _rateStatus == _RateStatus.failed
+                                        ? theme.colorScheme.error
+                                        : c.ink3,
+                                  ),
+                                ),
+                              ),
+                              if (_rateStatus == _RateStatus.loading)
+                                const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              else if (_rateStatus == _RateStatus.failed)
+                                TextButton.icon(
+                                  onPressed: () =>
+                                      _onCurrencyChanged(_currency),
+                                  icon: const Icon(Icons.refresh, size: 16),
+                                  label: const Text('重试'),
+                                ),
+                            ],
                           ),
                         ),
                       ],
-                    ),
+                    ],
                   ),
-                  _CurrencyButton(
-                    value: _currency,
-                    onChanged: _onCurrencyChanged,
-                  ),
-                ],
+                ),
               ),
-            ),
-            Divider(color: c.line),
-            Expanded(
-              child: SingleChildScrollView(
+              Container(
                 padding: const EdgeInsets.fromLTRB(
                   TravelSpacing.md,
                   TravelSpacing.sm,
                   TravelSpacing.md,
-                  TravelSpacing.lg,
+                  TravelSpacing.md,
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _amountComposer.isSummed ? '本次合计' : '本次开销',
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: c.ink3,
-                        letterSpacing: 0.6,
-                      ),
-                    ),
-                    const SizedBox(height: TravelSpacing.xs),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: TravelSpacing.md,
-                        vertical: TravelSpacing.sm,
-                      ),
-                      decoration: BoxDecoration(
-                        color: c.surface,
-                        borderRadius: BorderRadius.circular(TravelRadii.panel),
-                        border: Border.all(color: c.line),
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
-                        children: [
-                          Text(
-                            currencySymbols[_currency] ?? '$_currency ',
-                            style: theme.textTheme.headlineMedium?.copyWith(
-                              color: c.ink3,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(width: TravelSpacing.xs),
-                          Expanded(
-                            child: Semantics(
-                              liveRegion: true,
-                              label:
-                                  '当前金额 ${_amountComposer.displayText} $_currency',
-                              excludeSemantics: true,
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                alignment: Alignment.centerLeft,
-                                child: Text(
-                                  _amountComposer.displayText,
-                                  key: const ValueKey('amount-display'),
-                                  maxLines: 1,
-                                  style: theme.textTheme.displayLarge!
-                                      .copyWith(color: c.ink)
-                                      .tabular,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (_amountComposer.hasPending) ...[
-                      const SizedBox(height: TravelSpacing.xs),
-                      Wrap(
-                        spacing: TravelSpacing.sm,
-                        runSpacing: TravelSpacing.xs,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Semantics(
-                            button: true,
-                            label: '清除已累加金额',
-                            child: Material(
-                              color: c.accentSoft,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(
-                                  TravelRadii.control,
-                                ),
-                                side: BorderSide(
-                                  color: c.accent.withValues(alpha: 0.42),
-                                ),
-                              ),
-                              clipBehavior: Clip.antiAlias,
-                              child: InkWell(
-                                onTap: _amountComposer.clearPending,
-                                child: ConstrainedBox(
-                                  constraints: const BoxConstraints(
-                                    minHeight: TravelTouch.minimum,
-                                  ),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: TravelSpacing.sm,
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(
-                                          '已累加 ${formatMoney(_amountComposer.pendingMinor, _currency)}',
-                                          style: theme.textTheme.labelMedium!
-                                              .copyWith(color: c.accent)
-                                              .tabular,
-                                        ),
-                                        const SizedBox(
-                                          width: TravelSpacing.xxs,
-                                        ),
-                                        Icon(
-                                          Icons.close_rounded,
-                                          size: 16,
-                                          color: c.accent,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          Text(
-                            '合计 ${formatMoney(_amountMinor, _currency)}',
-                            key: const ValueKey('amount-total'),
-                            style: theme.textTheme.labelLarge!
-                                .copyWith(color: c.ink)
-                                .tabular,
-                          ),
-                        ],
-                      ),
-                    ],
-                    if (_split.mode != SplitMode.solo && myShare != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          '记入我的账本 ${formatMoney(myShare, widget.baseCurrency)}',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: c.accent,
-                            fontWeight: FontWeight.w700,
-                          ).tabular,
-                        ),
-                      ),
-                    const SizedBox(height: 14),
-                    // 分类
-                    Text(
-                      '分类',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: c.ink2,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    ExpenseCategoryPicker(
-                      selectedCategoryId: _categoryId,
-                      onSelected: (id) => setState(() => _categoryId = id),
-                    ),
-                    const SizedBox(height: 12),
-                    // 分摊 / 日期 / 备注
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _GhostButton(
-                            onPressed: _openSplit,
-                            icon: Icons.group_outlined,
-                            label: 'AA 分摊 · $_splitSummary',
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        _GhostButton(
-                          onPressed: _pickDate,
-                          icon: Icons.event_outlined,
-                          label: _dateLabel,
-                        ),
-                        const SizedBox(width: 8),
-                        _GhostIconButton(
-                          key: const ValueKey('note-button'),
-                          tooltip: '备注',
-                          onPressed: _editNote,
-                          icon: Icons.edit_note,
-                          active: _noteController.text.trim().isNotEmpty,
-                        ),
-                      ],
-                    ),
-                    // 外币汇率：无感显示（缓存/联网自动获取，不可手输）
-                    if (_currency != widget.baseCurrency) ...[
-                      const SizedBox(height: 10),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
-                        ),
-                        decoration: BoxDecoration(
-                          color: c.surface2,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                switch (_rateStatus) {
-                                  _RateStatus.loading => '汇率获取中…',
-                                  _RateStatus.ready =>
-                                    '汇率 1 $_currency = ${formatRate(_currentRate!)} ${widget.baseCurrency}',
-                                  _RateStatus.failed => '汇率获取失败',
-                                  _RateStatus.hidden => '',
-                                },
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  color: _rateStatus == _RateStatus.failed
-                                      ? theme.colorScheme.error
-                                      : c.ink3,
-                                ),
-                              ),
-                            ),
-                            if (_rateStatus == _RateStatus.loading)
-                              const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            else if (_rateStatus == _RateStatus.failed)
-                              TextButton.icon(
-                                onPressed: () => _onCurrencyChanged(_currency),
-                                icon: const Icon(Icons.refresh, size: 16),
-                                label: const Text('重试'),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ],
+                decoration: BoxDecoration(
+                  color: c.surface,
+                  border: Border(top: BorderSide(color: c.line)),
+                ),
+                child: ExpenseKeypad(
+                  onDigit: _amountComposer.pressDigit,
+                  onDecimal: _amountComposer.pressDecimal,
+                  onBackspace: _amountComposer.backspace,
+                  onAccumulate: _amountComposer.accumulate,
+                  onSave: _handlePrimaryAction,
+                  canAccumulate: _currentMinor > 0,
+                  canSave: canSave,
+                  saving: _saving,
+                  saveLabel:
+                      _amountComposer.hasPending && !_amountComposer.isSummed
+                      ? '计算合计'
+                      : '保存这笔',
                 ),
               ),
-            ),
-            Container(
-              padding: const EdgeInsets.fromLTRB(
-                TravelSpacing.md,
-                TravelSpacing.sm,
-                TravelSpacing.md,
-                TravelSpacing.md,
-              ),
-              decoration: BoxDecoration(
-                color: c.surface,
-                border: Border(top: BorderSide(color: c.line)),
-              ),
-              child: ExpenseKeypad(
-                onDigit: _amountComposer.pressDigit,
-                onDecimal: _amountComposer.pressDecimal,
-                onBackspace: _amountComposer.backspace,
-                onAccumulate: _amountComposer.accumulate,
-                onSave: _handlePrimaryAction,
-                canAccumulate: _currentMinor > 0,
-                canSave: canSave,
-                saving: _saving,
-                saveLabel: _amountComposer.isSummed ? '记录支出' : '记下',
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -832,7 +986,7 @@ class _CurrencyButton extends ConsumerWidget {
                   ),
                 ),
               ),
-              Divider(color: c.line),
+
               Flexible(
                 child: ListView(
                   shrinkWrap: true,

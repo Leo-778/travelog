@@ -47,6 +47,7 @@ class SqlTripRepository implements TripRepository {
       'start_date': _formatDate(trip.startDate),
       'end_date': _formatDate(trip.endDate),
       'base_currency': trip.baseCurrency,
+      'entry_currency': trip.defaultEntryCurrency,
       'member_count': trip.memberCount,
       'is_archived': trip.isArchived ? 1 : 0,
       'created_at': now,
@@ -64,6 +65,7 @@ class SqlTripRepository implements TripRepository {
         'start_date': _formatDate(trip.startDate),
         'end_date': _formatDate(trip.endDate),
         'base_currency': trip.baseCurrency,
+        'entry_currency': trip.defaultEntryCurrency,
         'member_count': trip.memberCount,
         'is_archived': trip.isArchived ? 1 : 0,
         'updated_at': DateTime.now().millisecondsSinceEpoch,
@@ -92,19 +94,20 @@ class SqlTripRepository implements TripRepository {
   }
 
   Trip _fromRow(Map<String, Object?> r) => Trip(
-        id: r['id'] as int,
-        title: r['title'] as String,
-        destination: r['destination'] as String?,
-        startDate: _parseDate(r['start_date']),
-        endDate: _parseDate(r['end_date']),
-        baseCurrency: r['base_currency'] as String,
-        memberCount: r['member_count'] as int,
-        isArchived: (r['is_archived'] as int) == 1,
-        updatedAt: DateTime.fromMillisecondsSinceEpoch(
-          (r['updated_at'] as int?) ?? (r['created_at'] as int),
-          isUtc: true,
-        ),
-      );
+    id: r['id'] as int,
+    title: r['title'] as String,
+    destination: r['destination'] as String?,
+    startDate: _parseDate(r['start_date']),
+    endDate: _parseDate(r['end_date']),
+    baseCurrency: r['base_currency'] as String,
+    entryCurrency: r['entry_currency'] as String?,
+    memberCount: r['member_count'] as int,
+    isArchived: (r['is_archived'] as int) == 1,
+    updatedAt: DateTime.fromMillisecondsSinceEpoch(
+      (r['updated_at'] as int?) ?? (r['created_at'] as int),
+      isUtc: true,
+    ),
+  );
 
   static String? _formatDate(DateTime? d) {
     if (d == null) return null;

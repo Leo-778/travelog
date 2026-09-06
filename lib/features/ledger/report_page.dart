@@ -129,7 +129,6 @@ class _ReportPageState extends ConsumerState<ReportPage> {
     final tripAsync = ref.watch(tripProvider(widget.tripId));
     final expensesAsync = ref.watch(expensesProvider(widget.tripId));
     final categoriesAsync = ref.watch(categoriesProvider);
-    final baseCurrency = ref.watch(defaultCurrencyProvider);
     final colors = appColors(context);
 
     final trip = tripAsync.valueOrNull;
@@ -144,7 +143,7 @@ class _ReportPageState extends ConsumerState<ReportPage> {
             trip: trip,
             expenses: expenses,
             categories: categories,
-            baseCurrency: baseCurrency,
+            baseCurrency: trip.baseCurrency,
           );
 
     return Scaffold(

@@ -51,6 +51,49 @@ class AppSettingsPage extends ConsumerWidget {
                   _Group(
                     children: [
                       _Entry(
+                        icon: Icons.contrast,
+                        title: '外观',
+                        subtitle: switch (ref.watch(appearanceProvider)) {
+                          ThemeMode.system => '跟随系统',
+                          ThemeMode.light => '浅色',
+                          ThemeMode.dark => '深色',
+                        },
+                        onTap: () async {
+                          final mode = await showModalBottomSheet<ThemeMode>(
+                            context: context,
+                            showDragHandle: true,
+                            builder: (context) => SafeArea(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  for (final mode in ThemeMode.values)
+                                    ListTile(
+                                      title: Text(switch (mode) {
+                                        ThemeMode.system => '跟随系统',
+                                        ThemeMode.light => '浅色',
+                                        ThemeMode.dark => '深色',
+                                      }),
+                                      trailing:
+                                          ref.read(appearanceProvider) == mode
+                                          ? const Icon(Icons.check)
+                                          : null,
+                                      onTap: () => Navigator.pop(context, mode),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          );
+                          if (mode != null && context.mounted) {
+                            await saveAppearance(ref, mode);
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: TravelSpacing.md),
+                  _Group(
+                    children: [
+                      _Entry(
                         icon: Icons.currency_exchange,
                         title: '默认币种',
                         subtitle: currencyLabel(defaultCurrency),

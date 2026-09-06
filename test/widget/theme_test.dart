@@ -3,12 +3,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:travelog/app/theme.dart';
 
 void main() {
-  testWidgets('travel theme exposes warm semantic colors in both modes', (
+  testWidgets('travel theme exposes travel semantic colors in both modes', (
     tester,
   ) async {
     const cases = <(Brightness, Color)>[
-      (Brightness.light, Color(0xFFF7F2E9)),
-      (Brightness.dark, Color(0xFF171410)),
+      (Brightness.light, Color(0xFFFFFFFF)),
+      (Brightness.dark, Color(0xFF15181D)),
     ];
 
     for (final (brightness, expectedPaper) in cases) {

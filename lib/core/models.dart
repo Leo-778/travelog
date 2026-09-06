@@ -18,6 +18,7 @@ class Trip {
     this.startDate,
     this.endDate,
     this.baseCurrency = 'CNY',
+    this.entryCurrency,
     this.memberCount = 1,
     this.isArchived = false,
     this.updatedAt,
@@ -31,6 +32,10 @@ class Trip {
 
   /// 本币 ISO 4217（统计口径货币）
   final String baseCurrency;
+
+  /// 常用消费币种；不改变已有账目的本币口径。
+  final String? entryCurrency;
+  String get defaultEntryCurrency => entryCurrency ?? baseCurrency;
 
   /// 参与人数（报告"人均"用）
   final int memberCount;
@@ -46,6 +51,7 @@ class Trip {
     DateTime? startDate,
     DateTime? endDate,
     String? baseCurrency,
+    String? entryCurrency,
     int? memberCount,
     bool? isArchived,
     DateTime? updatedAt,
@@ -57,6 +63,7 @@ class Trip {
       startDate: startDate ?? this.startDate,
       endDate: endDate ?? this.endDate,
       baseCurrency: baseCurrency ?? this.baseCurrency,
+      entryCurrency: entryCurrency ?? this.entryCurrency,
       memberCount: memberCount ?? this.memberCount,
       isArchived: isArchived ?? this.isArchived,
       updatedAt: updatedAt ?? this.updatedAt,

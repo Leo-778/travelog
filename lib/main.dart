@@ -24,14 +24,16 @@ import 'title_stub.dart' if (dart.library.html) 'title_web.dart';
 List<Override> _repositoryOverrides(Object dbOrStore) {
   if (dbOrStore is MemoryStore) {
     return [
-      tripRepositoryProvider
-          .overrideWithValue(MemoryTripRepository(dbOrStore)),
-      expenseRepositoryProvider
-          .overrideWithValue(MemoryExpenseRepository(dbOrStore)),
-      categoryRepositoryProvider
-          .overrideWithValue(MemoryCategoryRepository(dbOrStore)),
-      exchangeRateRepositoryProvider
-          .overrideWithValue(MemoryExchangeRateRepository(dbOrStore)),
+      tripRepositoryProvider.overrideWithValue(MemoryTripRepository(dbOrStore)),
+      expenseRepositoryProvider.overrideWithValue(
+        MemoryExpenseRepository(dbOrStore),
+      ),
+      categoryRepositoryProvider.overrideWithValue(
+        MemoryCategoryRepository(dbOrStore),
+      ),
+      exchangeRateRepositoryProvider.overrideWithValue(
+        MemoryExchangeRateRepository(dbOrStore),
+      ),
     ];
   }
   final db = dbOrStore as Database;
@@ -39,7 +41,9 @@ List<Override> _repositoryOverrides(Object dbOrStore) {
     tripRepositoryProvider.overrideWithValue(SqlTripRepository(db)),
     expenseRepositoryProvider.overrideWithValue(SqlExpenseRepository(db)),
     categoryRepositoryProvider.overrideWithValue(SqlCategoryRepository(db)),
-    exchangeRateRepositoryProvider.overrideWithValue(SqlExchangeRateRepository(db)),
+    exchangeRateRepositoryProvider.overrideWithValue(
+      SqlExchangeRateRepository(db),
+    ),
   ];
 }
 
@@ -61,6 +65,8 @@ Future<void> main() async {
   final prefs = await readLastCategoryId();
   final enabledCurrencies = await _readEnabledCurrencies();
   final defaultCurrency = await _readDefaultCurrency();
+  final activeTripId = int.tryParse(await readString('active_trip_id') ?? '');
+  final appearance = await readString('appearance');
   final Object dbOrStore;
   if (kIsWeb) {
     // Web 原型：内存数据层（刷新重置）
@@ -78,6 +84,13 @@ Future<void> main() async {
         lastCategoryIdProvider.overrideWith((ref) => prefs),
         enabledCurrenciesProvider.overrideWith((ref) => enabledCurrencies),
         defaultCurrencyProvider.overrideWith((ref) => defaultCurrency),
+        activeTripIdProvider.overrideWith((ref) => activeTripId),
+        appearanceProvider.overrideWith(
+          (ref) => ThemeMode.values.firstWhere(
+            (mode) => mode.name == appearance,
+            orElse: () => ThemeMode.system,
+          ),
+        ),
       ],
       child: const TravelogApp(),
     ),

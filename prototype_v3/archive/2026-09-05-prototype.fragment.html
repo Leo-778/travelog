@@ -1,0 +1,417 @@
+<!--
+THESIS: A travel collection that opens straight into the act of recording a purchase.
+OWN-WORLD: Bright white, ink numerals, coral actions, honest destination photography, one line-icon vocabulary.
+STORY: Recognize a trip, record in its remembered currency, see personal spending update, revisit the journey.
+FIRST VIEWPORT: A photograph-led active trip, immediately readable spending, recent purchases, a reachable recording dock. Companion screens show the ledger and amount entry at equal fidelity.
+FORM: Code-led mobile prototype. User accepted the Airbnb-led direction; that pinned choice overrides concept seed b4aa1ab0, assigned index 3.
+FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
+-->
+<div id="travelog-preview" aria-label="旅账高保真交互样稿">
+  <div class="tl-preview-heading"><span class="tl-preview-wordmark">旅账</span><span>旅行 · 账本 · 记一笔</span></div>
+  <div class="tl-gallery">
+    <section class="tl-device" data-device="0" aria-label="旅行首页"></section>
+    <section class="tl-device tl-companion" data-device="1" aria-label="旅行账本"></section>
+    <section class="tl-device tl-companion" data-device="2" aria-label="快速记账"></section>
+  </div>
+  <div class="tl-demo-label">交互样稿 · 费用与汇率为演示数据 · 封面由 AI 生成</div>
+</div>
+<style>
+#travelog-preview{--tl-accent:#cd3040;--tl-accent-hover:#c12e3b;--tl-accent-soft:#fff0f1;--tl-surface:#fff;--tl-bg:#f7f8fa;--tl-ink:#20252c;--tl-muted:#626973;--tl-line:#eceef1;--tl-soft:#f2f4f6;--tl-success:#287963;--tl-photo:url("__TRAVEL_COVERS__");--tl-radius:22px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:14px;color:var(--tl-ink);width:100%;padding:16px 0;box-sizing:border-box;color-scheme:light}
+#travelog-preview[data-theme="dark"]{--tl-accent:#f87980;--tl-accent-hover:#ff9499;--tl-accent-soft:#392429;--tl-surface:#1c2026;--tl-bg:#15181d;--tl-ink:#f2f3f5;--tl-muted:#a9aeb8;--tl-line:#30353e;--tl-soft:#292e36;--tl-success:#85d7b6;color-scheme:dark}
+#travelog-preview *{box-sizing:border-box}
+#travelog-preview button,#travelog-preview input,#travelog-preview textarea{font:inherit;color:inherit}
+#travelog-preview button{border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#travelog-preview button:focus-visible,#travelog-preview input:focus-visible,#travelog-preview textarea:focus-visible{outline:3px solid var(--tl-accent);outline-offset:3px}
+#travelog-preview button:disabled{cursor:default;opacity:.4}
+#travelog-preview ::selection{background:var(--tl-accent-soft);color:var(--tl-ink)}
+#travelog-preview svg{width:22px;height:22px;display:block;flex-shrink:0;stroke-width:1.7}
+#travelog-preview .tl-preview-heading{display:flex;justify-content:space-between;align-items:center;max-width:1160px;margin:0 auto 22px;padding:0 8px;gap:16px;font-size:12px;color:#626973}
+#travelog-preview .tl-preview-wordmark{font-size:21px;letter-spacing:-.5px;color:#20252c;font-weight:750}
+#travelog-preview .tl-gallery{display:flex;justify-content:center;align-items:flex-start;gap:28px}
+#travelog-preview .tl-device{width:370px;height:824px;flex:0 0 370px;border:1px solid var(--tl-line);border-radius:34px;overflow:hidden;position:relative;background:var(--tl-surface);box-shadow:0 20px 60px #18223112,0 3px 12px #18223108}
+#travelog-preview .tl-companion{display:none}
+#travelog-preview .tl-demo-label{color:#626973;font-size:12px;text-align:center;margin:20px 8px 4px}
+#travelog-preview .tl-phone{height:100%;display:flex;flex-direction:column;background:var(--tl-surface);position:relative;isolation:isolate}
+#travelog-preview .tl-status{display:flex;align-items:center;justify-content:space-between;padding:15px 26px 7px;height:39px;flex-shrink:0;font-size:12px;font-weight:700;letter-spacing:.2px;background:var(--tl-surface)}
+#travelog-preview .tl-status-icons{display:flex;align-items:center;gap:5px}
+#travelog-preview .tl-status-icons svg{width:15px;height:15px;stroke-width:2}
+#travelog-preview .tl-toolbar{display:flex;align-items:center;justify-content:space-between;min-height:59px;padding:6px 22px;flex-shrink:0;gap:10px}
+#travelog-preview .tl-brand{display:flex;align-items:center;gap:9px;font-size:20px;font-weight:750;letter-spacing:-.5px}
+#travelog-preview .tl-brand-mark{width:30px;height:32px;color:var(--tl-accent);display:grid;place-items:center}
+#travelog-preview .tl-brand-mark svg{width:29px;height:29px;stroke-width:1.8}
+#travelog-preview .tl-icon-button{min-width:42px;min-height:42px;border-radius:50%;display:grid;place-items:center;transition:background .16s}
+#travelog-preview .tl-icon-button:hover{background:var(--tl-soft)}
+#travelog-preview .tl-icon-button.soft{background:var(--tl-soft)}
+#travelog-preview .tl-toolbar-title{font-size:17px;font-weight:650;flex:1;text-align:center}
+#travelog-preview .tl-scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--tl-line) transparent}
+#travelog-preview .tl-scroll::-webkit-scrollbar{width:3px}
+#travelog-preview .tl-scroll::-webkit-scrollbar-thumb{background:var(--tl-line);border-radius:3px}
+#travelog-preview .tl-pad{padding:0 22px 20px}
+#travelog-preview .tl-home-title{display:flex;justify-content:space-between;align-items:center;margin:13px 0 20px}
+#travelog-preview h1,#travelog-preview h2,#travelog-preview h3,#travelog-preview p{margin:0}
+#travelog-preview .tl-home-title h1{font-size:27px;line-height:1.3;letter-spacing:-.8px;font-weight:750}
+#travelog-preview .tl-title-note{font-size:12px;color:var(--tl-muted);margin-top:7px}
+#travelog-preview .tl-new-trip{display:flex;align-items:center;gap:4px;font-size:12px;min-height:42px;color:var(--tl-muted)}
+#travelog-preview .tl-new-trip svg{width:17px;height:17px}
+#travelog-preview .tl-trip-feature{border-radius:var(--tl-radius);overflow:hidden;border:1px solid var(--tl-line);background:var(--tl-surface)}
+#travelog-preview .tl-cover{background-image:var(--tl-photo);background-repeat:no-repeat;background-size:100% 300%;background-position:center top}
+#travelog-preview .tl-cover.cover-1{background-position:center center}
+#travelog-preview .tl-cover.cover-2{background-position:center bottom}
+#travelog-preview .tl-feature-photo{height:202px;position:relative;display:block;width:100%;text-align:left;color:#fff}
+#travelog-preview .tl-feature-photo:after{content:"";position:absolute;inset:35% 0 0;background:linear-gradient(transparent,rgba(12,18,23,.76));pointer-events:none}
+#travelog-preview .tl-active-badge{position:absolute;top:15px;left:15px;display:flex;align-items:center;gap:6px;color:#343a40;background:#fff;padding:6px 10px;border-radius:20px;font-size:12px;font-weight:600}
+#travelog-preview .tl-active-badge:before{content:"";width:5px;height:5px;border-radius:50%;background:#d23c48}
+#travelog-preview .tl-photo-caption{position:absolute;bottom:18px;left:19px;right:16px;z-index:1}
+#travelog-preview .tl-photo-caption h2{font-size:25px;font-weight:700;letter-spacing:-.7px;line-height:1.4;color:#fff}
+#travelog-preview .tl-photo-caption p{display:flex;align-items:center;gap:4px;margin-top:5px;font-size:12px;color:#fff}
+#travelog-preview .tl-photo-caption svg{width:13px;height:13px}
+#travelog-preview .tl-trip-summary{padding:19px;display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left}
+#travelog-preview .tl-label{font-size:12px;color:var(--tl-muted)}
+#travelog-preview .tl-big-money{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;font-size:30px;font-weight:650;letter-spacing:-1px;font-variant-numeric:tabular-nums;line-height:1.25;margin-top:5px}
+#travelog-preview .tl-big-money small{font-size:17px;letter-spacing:0;margin-right:4px;font-weight:500}
+#travelog-preview .tl-summary-aside{text-align:right;color:var(--tl-muted);font-size:12px}
+#travelog-preview .tl-summary-aside span{display:flex;align-items:center;justify-content:flex-end;gap:3px;margin-bottom:9px;color:var(--tl-ink);font-size:12px}
+#travelog-preview .tl-summary-aside svg{width:15px;height:15px}
+#travelog-preview .tl-section-heading{display:flex;justify-content:space-between;align-items:center;margin:26px 0 8px;gap:8px}
+#travelog-preview .tl-section-heading h2{font-size:16px;font-weight:650}
+#travelog-preview .tl-text-link{min-height:36px;display:flex;align-items:center;gap:2px;color:var(--tl-muted);font-size:12px}
+#travelog-preview .tl-text-link svg{width:14px;height:14px}
+#travelog-preview .tl-expense-row{display:flex;align-items:center;gap:12px;min-height:68px;width:100%;text-align:left;padding:10px 0}
+#travelog-preview .tl-expense-row+.tl-expense-row{border-top:1px solid var(--tl-line)}
+#travelog-preview .tl-category-icon{width:40px;height:40px;border-radius:13px;background:var(--tl-soft);color:var(--tl-ink);display:grid;place-items:center;flex-shrink:0}
+#travelog-preview .tl-category-icon.meal{background:#fbf1e8;color:#9b602d}
+#travelog-preview .tl-category-icon.transport{background:#edf2fb;color:#507398}
+#travelog-preview .tl-category-icon.stay{background:#f1eef8;color:#73618e}
+#travelog-preview .tl-category-icon.shopping{background:#fbedef;color:#af6170}
+#travelog-preview[data-theme="dark"] .tl-category-icon{background:var(--tl-soft);color:var(--tl-ink)}
+#travelog-preview .tl-expense-copy{flex:1;min-width:0}
+#travelog-preview .tl-expense-copy strong{display:block;font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#travelog-preview .tl-expense-copy span{display:block;font-size:12px;color:var(--tl-muted);margin-top:5px}
+#travelog-preview .tl-expense-money{text-align:right;flex-shrink:0}
+#travelog-preview .tl-expense-money strong{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.2px}
+#travelog-preview .tl-expense-money span{display:block;font-size:12px;color:var(--tl-muted);margin-top:5px;font-variant-numeric:tabular-nums}
+#travelog-preview .tl-history{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+#travelog-preview .tl-history-item{text-align:left;min-width:0}
+#travelog-preview .tl-history-photo{height:98px;border-radius:15px;margin-bottom:9px}
+#travelog-preview .tl-history-item h3{font-size:13px;font-weight:600}
+#travelog-preview .tl-history-item p{font-size:12px;color:var(--tl-muted);margin-top:4px}
+#travelog-preview .tl-dock{display:flex;align-items:center;justify-content:space-between;padding:10px 25px 19px;background:var(--tl-surface);border-top:1px solid var(--tl-line);min-height:85px;flex-shrink:0;gap:20px}
+#travelog-preview .tl-nav-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;color:var(--tl-muted);font-size:12px;min-width:40px;min-height:46px}
+#travelog-preview .tl-nav-item.active{color:var(--tl-accent)}
+#travelog-preview .tl-nav-item svg{width:20px;height:20px}
+#travelog-preview .tl-primary{background:var(--tl-accent);color:#fff;border-radius:15px;min-height:49px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;transition:background .16s,transform .16s}
+#travelog-preview[data-theme="dark"] .tl-primary{color:#25191b}
+#travelog-preview .tl-primary:hover:not(:disabled){background:var(--tl-accent-hover)}
+#travelog-preview .tl-primary:active:not(:disabled){transform:scale(.98)}
+#travelog-preview .tl-dock .tl-primary{flex:1;min-height:48px;border-radius:24px;font-size:14px}
+#travelog-preview .tl-dock .tl-primary svg{width:19px;height:19px}
+#travelog-preview .tl-ledger-head{padding:14px 24px 22px}
+#travelog-preview .tl-trip-context{display:flex;align-items:center;gap:11px;margin-bottom:27px}
+#travelog-preview .tl-mini-cover{width:46px;height:46px;border-radius:13px;flex-shrink:0}
+#travelog-preview .tl-trip-context h1{font-size:19px;font-weight:700;letter-spacing:-.5px}
+#travelog-preview .tl-trip-context p{font-size:12px;color:var(--tl-muted);margin-top:6px}
+#travelog-preview .tl-total-label{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--tl-muted);min-height:26px}
+#travelog-preview .tl-total-label svg{width:14px;height:14px}
+#travelog-preview .tl-ledger-total{font-size:39px;letter-spacing:-1.5px;margin:5px 0 16px;font-variant-numeric:tabular-nums;font-weight:650;line-height:1.2}
+#travelog-preview .tl-ledger-total small{font-size:24px;font-weight:500;margin-right:6px;letter-spacing:0}
+#travelog-preview .tl-meta-row{display:flex;align-items:center;color:var(--tl-muted);font-size:12px;gap:13px}
+#travelog-preview .tl-meta-row b{color:var(--tl-ink);font-weight:550}
+#travelog-preview .tl-meta-row i{width:1px;height:10px;background:var(--tl-line)}
+#travelog-preview .tl-tabs{display:flex;border-bottom:1px solid var(--tl-line);padding:0 24px;gap:30px;background:var(--tl-surface)}
+#travelog-preview .tl-tab{min-height:47px;font-size:14px;color:var(--tl-muted);position:relative;font-weight:500}
+#travelog-preview .tl-tab.active{color:var(--tl-ink);font-weight:650}
+#travelog-preview .tl-tab.active:after{content:"";height:3px;background:var(--tl-accent);position:absolute;bottom:-1px;left:4px;right:4px;border-radius:2px}
+#travelog-preview .tl-day-heading{display:flex;align-items:center;justify-content:space-between;padding:20px 0 6px;font-size:12px;color:var(--tl-muted)}
+#travelog-preview .tl-day-heading strong{font-size:12px;color:var(--tl-ink);font-weight:600}
+#travelog-preview .tl-day-heading .tl-date{font-size:12px;font-weight:400;color:var(--tl-muted);margin-left:7px}
+#travelog-preview .tl-ledger-list{padding:0 23px 20px}
+#travelog-preview .tl-entry-toolbar{padding-left:15px;padding-right:18px}
+#travelog-preview .tl-entry-toolbar .tl-toolbar-title{text-align:left;padding-left:5px}
+#travelog-preview .tl-entry-trip{font-size:12px;color:var(--tl-muted);max-width:126px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#travelog-preview .tl-entry-middle{overflow:auto;flex:1;min-height:0;padding:0 23px;scrollbar-width:thin;scrollbar-color:var(--tl-line) transparent}
+#travelog-preview .tl-amount-area{padding:20px 0 20px;text-align:center}
+#travelog-preview .tl-currency-pill{display:inline-flex;align-items:center;gap:5px;min-height:32px;font-size:12px;color:var(--tl-muted);padding:3px 11px;border-radius:20px;background:var(--tl-soft)}
+#travelog-preview .tl-currency-pill svg{width:13px;height:13px}
+#travelog-preview .tl-amount-display{display:flex;align-items:baseline;justify-content:center;margin:12px 0 9px;font-size:48px;line-height:1.15;letter-spacing:-1.5px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+#travelog-preview .tl-amount-display .tl-cursor{height:39px;width:2px;background:var(--tl-accent);align-self:center;margin-left:6px}
+#travelog-preview .tl-conversion{font-size:12px;color:var(--tl-muted);min-height:18px;font-variant-numeric:tabular-nums}
+#travelog-preview .tl-expression{overflow-wrap:anywhere;font-size:12px;color:var(--tl-muted);min-height:16px;margin-top:4px;font-variant-numeric:tabular-nums}
+#travelog-preview .tl-category-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px 4px;padding:0 0 17px}
+#travelog-preview .tl-category-choice{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:var(--tl-muted);padding:5px 0;border-radius:12px;min-height:63px}
+#travelog-preview .tl-category-choice .tl-choice-icon{width:43px;height:39px;display:grid;place-items:center;border-radius:13px;background:var(--tl-soft)}
+#travelog-preview .tl-category-choice.selected{color:var(--tl-accent);font-weight:600}
+#travelog-preview .tl-category-choice.selected .tl-choice-icon{background:var(--tl-accent-soft);color:var(--tl-accent)}
+#travelog-preview .tl-category-choice:hover .tl-choice-icon{outline:1px solid var(--tl-line)}
+#travelog-preview .tl-note-row{display:flex;align-items:center;gap:10px;min-height:43px;border-top:1px solid var(--tl-line);color:var(--tl-muted)}
+#travelog-preview .tl-note-row svg{width:17px;height:17px}
+#travelog-preview .tl-note-input{width:100%;min-width:0;border:0;background:none;font-size:16px;padding:11px 0;caret-color:var(--tl-accent)}
+#travelog-preview .tl-note-input::placeholder{color:var(--tl-muted)}
+#travelog-preview .tl-entry-options{display:flex;gap:8px;align-items:center;padding:8px 0 14px;flex-wrap:wrap}
+#travelog-preview .tl-chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;min-height:33px;border:1px solid var(--tl-line);border-radius:9px;padding:0 9px;background:var(--tl-surface);color:var(--tl-muted)}
+#travelog-preview .tl-chip svg{width:14px;height:14px}
+#travelog-preview .tl-chip.selected{color:var(--tl-accent);border-color:var(--tl-accent);background:var(--tl-accent-soft)}
+#travelog-preview .tl-keyboard{padding:12px 18px 18px;border-top:1px solid var(--tl-line);background:var(--tl-bg);flex-shrink:0}
+#travelog-preview .tl-keys{display:grid;grid-template-columns:repeat(3,1fr) 56px;gap:5px;margin-bottom:10px}
+#travelog-preview .tl-key{height:47px;font-size:23px;border-radius:12px;font-weight:450;font-variant-numeric:tabular-nums;background:var(--tl-surface);display:grid;place-items:center}
+#travelog-preview .tl-key:hover{background:var(--tl-soft)}
+#travelog-preview .tl-key:active{background:var(--tl-accent-soft);color:var(--tl-accent)}
+#travelog-preview .tl-key.utility{background:var(--tl-soft);font-size:12px;color:var(--tl-muted)}
+#travelog-preview .tl-key.plus{grid-row:2 / 4;grid-column:4;height:auto;font-size:22px}
+#travelog-preview .tl-key.equals{grid-row:4;grid-column:4;font-size:21px}
+#travelog-preview .tl-save{width:100%;display:flex;justify-content:space-between;padding:0 19px;border-radius:14px;font-size:14px;min-height:50px}
+#travelog-preview .tl-save-value{font-weight:500;font-size:12px;display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
+#travelog-preview .tl-save-value svg{width:17px;height:17px}
+#travelog-preview .tl-overlay{position:absolute;inset:0;z-index:20;background:#141b246b;display:flex;align-items:flex-end}
+#travelog-preview .tl-sheet{width:100%;max-height:86%;overflow:auto;background:var(--tl-surface);border-radius:27px 27px 0 0;padding:11px 24px 28px;box-shadow:0 -10px 40px #0c142318;animation:tl-sheet-in .22s cubic-bezier(.2,.8,.2,1)}
+#travelog-preview .tl-handle{width:32px;height:4px;border-radius:5px;background:var(--tl-line);margin:0 auto 15px}
+#travelog-preview .tl-sheet-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:12px}
+#travelog-preview .tl-sheet-head h2{font-size:21px;font-weight:700}
+#travelog-preview .tl-sheet-subtitle{font-size:12px;color:var(--tl-muted);line-height:1.7;margin:0 0 19px}
+#travelog-preview .tl-option{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;padding:14px 0;min-height:60px;border-bottom:1px solid var(--tl-line)}
+#travelog-preview .tl-option-main{flex:1;min-width:0}
+#travelog-preview .tl-option-main strong{font-size:14px;font-weight:600;display:block}
+#travelog-preview .tl-option-main span{display:block;margin-top:5px;font-size:12px;color:var(--tl-muted)}
+#travelog-preview .tl-radio{width:20px;height:20px;border:1.5px solid var(--tl-line);border-radius:50%;flex-shrink:0;display:grid;place-items:center}
+#travelog-preview .tl-option.selected .tl-radio{border-color:var(--tl-accent)}
+#travelog-preview .tl-option.selected .tl-radio:after{content:"";width:10px;height:10px;background:var(--tl-accent);border-radius:50%}
+#travelog-preview .tl-steppers{display:flex;align-items:center;justify-content:space-between;padding:16px 0;gap:14px}
+#travelog-preview .tl-stepper{display:flex;align-items:center;gap:14px}
+#travelog-preview .tl-stepper button{width:37px;height:37px;border-radius:50%;background:var(--tl-soft);font-size:20px}
+#travelog-preview .tl-stepper strong{font-size:19px;min-width:20px;text-align:center}
+#travelog-preview .tl-sheet-summary{display:flex;justify-content:space-between;align-items:center;padding:17px 0;margin:10px 0 14px;border-top:1px solid var(--tl-line)}
+#travelog-preview .tl-sheet-summary strong{font-size:24px;font-weight:600;letter-spacing:-.5px}
+#travelog-preview .tl-sheet .tl-primary{width:100%;margin-top:12px}
+#travelog-preview .tl-field{display:block;font-size:12px;color:var(--tl-muted);margin:19px 0 12px}
+#travelog-preview .tl-field input{margin-top:9px;width:100%;min-height:49px;border:1px solid var(--tl-line);background:var(--tl-bg);border-radius:12px;padding:11px 13px;color:var(--tl-ink);outline-offset:1px;font-size:15px;caret-color:var(--tl-accent)}
+#travelog-preview .tl-field-error{font-size:12px;color:var(--tl-accent);line-height:1.6;min-height:20px}
+#travelog-preview .tl-toast{position:absolute;left:18px;right:18px;bottom:102px;background:var(--tl-ink);color:var(--tl-surface);border-radius:14px;box-shadow:0 8px 24px #0b132829;padding:13px 15px;font-size:12px;display:flex;gap:9px;align-items:center;z-index:25;animation:tl-toast-in .2s ease-out}
+#travelog-preview .tl-toast svg{width:18px;height:18px}
+#travelog-preview .tl-toast button{color:var(--tl-surface);text-decoration:underline;text-underline-offset:3px;margin-left:auto;min-height:26px;font-size:12px}
+#travelog-preview .tl-insight-content{padding:21px 23px 24px}
+#travelog-preview .tl-insight-intro{font-size:20px;font-weight:650;line-height:1.55;margin-bottom:4px}
+#travelog-preview .tl-insight-intro em{font-style:normal;color:var(--tl-accent)}
+#travelog-preview .tl-insight-note{font-size:12px;color:var(--tl-muted);line-height:1.7}
+#travelog-preview .tl-bar-row{margin-top:20px}
+#travelog-preview .tl-bar-caption{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:8px;font-size:12px}
+#travelog-preview .tl-bar-caption strong{font-weight:550;font-variant-numeric:tabular-nums}
+#travelog-preview .tl-bar-track{height:7px;border-radius:5px;background:var(--tl-soft);overflow:hidden}
+#travelog-preview .tl-bar-fill{height:100%;border-radius:5px;background:var(--tl-accent)}
+#travelog-preview .tl-trend{height:110px;display:flex;align-items:flex-end;justify-content:space-around;gap:12px;margin-top:25px;border-bottom:1px solid var(--tl-line)}
+#travelog-preview .tl-trend-day{flex:1;max-width:65px;text-align:center;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:7px}
+#travelog-preview .tl-trend-day span{font-size:12px;color:var(--tl-muted)}
+#travelog-preview .tl-trend-day i{display:block;width:26px;background:var(--tl-accent-soft);border-radius:6px 6px 0 0;min-height:4px}
+#travelog-preview .tl-trend-day i.top{background:var(--tl-accent)}
+#travelog-preview .tl-trend-labels{display:flex;justify-content:space-around;font-size:12px;color:var(--tl-muted);margin-top:8px}
+#travelog-preview .tl-empty{text-align:center;padding:50px 10px;color:var(--tl-muted)}
+#travelog-preview .tl-empty svg{width:38px;height:38px;margin:0 auto 15px;color:var(--tl-accent)}
+#travelog-preview .tl-empty h2{font-size:18px;color:var(--tl-ink);margin-bottom:10px}
+#travelog-preview .tl-empty p{font-size:12px;line-height:1.8}
+#travelog-preview .tl-empty .tl-primary{margin:24px auto 0;padding:0 20px;max-width:220px}
+#travelog-preview .tl-money-scope{display:flex;gap:6px;background:var(--tl-soft);padding:4px;border-radius:12px;margin-bottom:19px}
+#travelog-preview .tl-money-scope button{flex:1;min-height:36px;border-radius:8px;font-size:12px;color:var(--tl-muted)}
+#travelog-preview .tl-money-scope button.selected{background:var(--tl-surface);color:var(--tl-ink);box-shadow:0 1px 4px #00000008}
+@keyframes tl-sheet-in{from{transform:translateY(24px);opacity:.6}to{transform:translateY(0);opacity:1}}
+@keyframes tl-toast-in{from{transform:translateY(6px);opacity:0}to{transform:translateY(0);opacity:1}}
+@media(min-width:1120px){#travelog-preview .tl-companion{display:block}#travelog-preview .tl-device{width:350px;flex-basis:350px}#travelog-preview .tl-gallery{gap:27px}}
+@media(min-width:1300px){#travelog-preview .tl-device{width:370px;flex-basis:370px}}
+@media(max-width:430px){#travelog-preview{padding:0}#travelog-preview .tl-preview-heading{display:none}#travelog-preview .tl-device{width:100%;flex:1;height:815px;max-height:calc(100svh - 36px);min-height:640px;border-radius:22px;box-shadow:none}#travelog-preview .tl-demo-label{font-size:12px;margin-top:10px}#travelog-preview .tl-pad{padding-left:20px;padding-right:20px}#travelog-preview .tl-status{padding-top:11px;height:33px}#travelog-preview .tl-amount-area{padding-top:13px;padding-bottom:15px}}
+@media(max-width:350px){#travelog-preview .tl-entry-middle{padding:0 17px}#travelog-preview .tl-amount-display{font-size:42px}#travelog-preview .tl-category-grid{gap:3px}#travelog-preview .tl-dock{padding-left:19px;padding-right:19px;gap:13px}#travelog-preview .tl-trip-summary{padding:15px}#travelog-preview .tl-big-money{font-size:27px}#travelog-preview .tl-entry-trip{max-width:98px}#travelog-preview .tl-key{height:43px}}
+@media(prefers-reduced-motion:reduce){#travelog-preview *{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+<script>
+(function(){
+  'use strict';
+  const root=document.getElementById('travelog-preview');
+  const iconNames={book:'book-open',bag:'luggage',plus:'plus',minus:'minus',right:'chevron-right',left:'chevron-left',down:'chevron-down',close:'x',chart:'chart-no-axes-column',map:'map',pin:'map-pin',meal:'utensils',transport:'tram-front',stay:'bed-double',shopping:'shopping-bag',ticket:'ticket',plane:'plane',coffee:'coffee',more:'ellipsis',people:'users-round',calendar:'calendar-days',note:'notebook-pen',check:'check',backspace:'delete',settings:'sliders-horizontal',sun:'sun',battery:'battery-full',signal:'signal',wifi:'wifi'};
+  function icon(name){return '<i data-lucide="'+(iconNames[name]||'ellipsis')+'" aria-hidden="true"></i>';}
+  function esc(v){return String(v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  function button(action,content,cls,label,extra){return '<button type="button" data-action="'+action+'" class="'+(cls||'')+'"'+(label?' aria-label="'+esc(label)+'"':'')+(extra||'')+'>'+content+'</button>';}
+  const currencies={JPY:{name:'日元',code:'JPY',decimals:0,numerator:5,denominator:1},CNY:{name:'人民币',code:'CNY',decimals:2,numerator:1,denominator:1},USD:{name:'美元',code:'USD',decimals:2,numerator:71,denominator:10},EUR:{name:'欧元',code:'EUR',decimals:2,numerator:78,denominator:10}};
+  const categories=[{id:'meal',name:'餐饮',icon:'meal'},{id:'transport',name:'市内交通',icon:'transport'},{id:'stay',name:'住宿',icon:'stay'},{id:'shopping',name:'购物',icon:'shopping'},{id:'ticket',name:'景点活动',icon:'ticket'},{id:'plane',name:'大交通',icon:'plane'},{id:'coffee',name:'咖啡茶饮',icon:'coffee'},{id:'other',name:'其他',icon:'more'}];
+  const trips=[
+    {id:1,title:'关西，慢慢走',location:'京都 · 大阪 · 奈良',dates:'9月3日 — 9月9日',cover:0,currency:'JPY',lastCategory:'meal'},
+    {id:2,title:'大理的风',location:'大理 · 洱海',dates:'5月18日 — 5月22日',cover:1,currency:'CNY',lastCategory:'meal'},
+    {id:3,title:'蓝色海岸',location:'海边的五个日落',dates:'6月12日 — 6月16日',cover:2,currency:'EUR',lastCategory:'meal'}
+  ];
+  const data=[
+    {id:1,trip:1,note:'关西往返机票',category:'plane',currency:'CNY',minor:118000,base:118000,share:118000,date:'2026-09-03',time:'09:20',split:{mode:'solo',n:1}},
+    {id:2,trip:1,note:'鸭川边的小住 · 三晚',category:'stay',currency:'CNY',minor:168000,base:168000,share:84000,date:'2026-09-03',time:'16:40',split:{mode:'equal',n:2}},
+    {id:3,trip:1,note:'街角的早餐',category:'meal',currency:'JPY',minor:570,base:2850,share:2850,date:'2026-09-04',time:'08:30',split:{mode:'solo',n:1}},
+    {id:4,trip:1,note:'清水寺与庭院',category:'ticket',currency:'JPY',minor:1800,base:9000,share:9000,date:'2026-09-04',time:'10:15',split:{mode:'solo',n:1}},
+    {id:5,trip:1,note:'巷子里的居酒屋',category:'meal',currency:'JPY',minor:4300,base:21500,share:10750,date:'2026-09-04',time:'19:10',split:{mode:'equal',n:2}},
+    {id:6,trip:1,note:'一杯宇治抹茶',category:'coffee',currency:'JPY',minor:650,base:3250,share:3250,date:'2026-09-05',time:'10:20',split:{mode:'solo',n:1}},
+    {id:7,trip:1,note:'锦市场的午饭',category:'meal',currency:'JPY',minor:2800,base:14000,share:7000,date:'2026-09-05',time:'12:30',split:{mode:'equal',n:2}},
+    {id:8,trip:1,note:'地铁一日出行',category:'transport',currency:'JPY',minor:460,base:2300,share:2300,date:'2026-09-05',time:'13:05',split:{mode:'solo',n:1}},
+    {id:9,trip:1,note:'带一份京都回家',category:'shopping',currency:'JPY',minor:2300,base:11500,share:11500,date:'2026-09-05',time:'15:40',split:{mode:'solo',n:1}},
+    {id:10,trip:2,note:'洱海边的民宿',category:'stay',currency:'CNY',minor:128000,base:128000,share:128000,date:'2026-05-18',time:'16:00',split:{mode:'solo',n:1}},
+    {id:11,trip:2,note:'一路的餐食与咖啡',category:'meal',currency:'CNY',minor:110400,base:110400,share:110400,date:'2026-05-20',time:'12:00',split:{mode:'solo',n:1}},
+    {id:12,trip:3,note:'海边的住处',category:'stay',currency:'EUR',minor:45000,base:351000,share:175500,date:'2026-06-12',time:'16:00',split:{mode:'equal',n:2}}
+  ];
+  const state={trip:1,nextId:20,toast:null,undo:null,appearance:'light'};
+  const devices=Array.from(root.querySelectorAll('[data-device]')).map(function(el,i){return {el:el,index:i,page:['home','ledger','entry'][i],sheet:null,scope:'share',draft:null,returnPage:'ledger',sheetFocus:null};});
+  function trip(){return trips.find(function(t){return t.id===state.trip;});}
+  function cat(id){return categories.find(function(c){return c.id===id;})||categories[7];}
+  function list(){return data.filter(function(e){return e.trip===state.trip;}).slice().sort(function(a,b){return (b.date+b.time).localeCompare(a.date+a.time)||b.id-a.id;});}
+  function cents(n){return new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}).format(n/100);}
+  function amount(minor,code){return new Intl.NumberFormat('en-US',{minimumFractionDigits:currencies[code].decimals,maximumFractionDigits:currencies[code].decimals}).format(minor/Math.pow(10,currencies[code].decimals));}
+  function total(scope,items){return (items||list()).reduce(function(sum,e){return sum+e[scope||'share'];},0);}
+  function dayCount(){return new Set(list().map(function(e){return e.date;})).size;}
+  function toMinor(text,code){const bits=String(text||'0').split('.');const d=currencies[code].decimals;return Number(bits[0]||0)*Math.pow(10,d)+Number(((bits[1]||'')+'00').slice(0,d)||0);}
+  function toBase(minor,code){const c=currencies[code];return Math.round(minor*c.numerator/c.denominator);}
+  function draftBase(d){return d.preservedBase!=null&&d.amountText===d.originalAmount&&d.currency===d.originalCurrency?d.preservedBase:toBase(toMinor(d.amountText,d.currency)+d.pending,d.currency);}
+  function draftShare(d){const b=draftBase(d);if(d.split.mode==='equal')return Math.ceil(b/d.split.n);if(d.split.mode==='custom')return d.split.custom;return b;}
+  function splitLabel(s){return s.mode==='equal'?s.n+' 人均摊':s.mode==='custom'?'指定我的份额':'全部由我承担';}
+  function newDraft(prefill){return {amountText:prefill?'1280':'0',currency:trip().currency,category:trip().lastCategory,note:'',date:'2026-09-05',split:{mode:'solo',n:2,custom:0},pending:0,parts:[],fresh:true,id:null};}
+  devices[2].draft=newDraft(true);
+  function status(){return '<div class="tl-status"><span>9:41</span><span class="tl-status-icons">'+icon('signal')+icon('wifi')+icon('battery')+'</span></div>';}
+  function toolbar(d,title){return '<div class="tl-toolbar">'+button('home',icon('left'),'tl-icon-button','返回旅行首页')+'<span class="tl-toolbar-title">'+title+'</span>'+button('trip-menu',icon('more'),'tl-icon-button','旅行选项')+'</div>';}
+  function dock(d){return '<nav class="tl-dock" aria-label="主要导航">'+button('home',icon('bag')+'<span>旅行</span>','tl-nav-item'+(d.page==='home'?' active':''),'旅行首页')+button('entry',icon('plus')+'记一笔','tl-primary','记一笔')+button('insights',icon('chart')+'<span>回顾</span>','tl-nav-item'+(d.page==='insights'?' active':''),'旅行回顾')+'</nav>';}
+  function expenseRow(e,scope){const c=cat(e.category),value=e[scope||'share'];return button('edit:'+e.id,'<span class="tl-category-icon '+c.id+'">'+icon(c.icon)+'</span><span class="tl-expense-copy"><strong>'+esc(e.note||c.name)+'</strong><span>'+e.time+' · '+c.name+(e.split.mode==='solo'?'':' · '+splitLabel(e.split))+'</span></span><span class="tl-expense-money"><strong>¥'+cents(value)+'</strong><span>'+amount(e.minor,e.currency)+' '+e.currency+'</span></span>','tl-expense-row','编辑 '+(e.note||c.name));}
+  function empty(){return '<div class="tl-empty">'+icon('book')+'<h2>旅程，从第一笔开始</h2><p>一顿好吃的，一段新风景。<br>把这趟旅行的小花费记下来。</p>'+button('entry',icon('plus')+'记下第一笔','tl-primary')+'</div>';}
+  function home(d){
+    const t=trip(),entries=list();
+    return '<div class="tl-toolbar"><div class="tl-brand"><span class="tl-brand-mark">'+icon('book')+'</span>旅账</div>'+button('settings',icon('settings'),'tl-icon-button','偏好设置')+'</div><div class="tl-scroll"><div class="tl-pad"><div class="tl-home-title"><div><h1>我的旅行</h1><p class="tl-title-note">'+trips.length+' 段旅程，每一段都值得记住</p></div>'+button('create',icon('plus')+'新旅行','tl-new-trip','创建新旅行')+'</div><article class="tl-trip-feature">'+button('ledger','<span class="tl-active-badge">当前旅行</span><span class="tl-photo-caption"><h2>'+esc(t.title)+'</h2><p>'+icon('pin')+esc(t.location)+'</p></span>','tl-cover cover-'+t.cover+' tl-feature-photo','打开 '+t.title+' 账本')+button('ledger','<span><span class="tl-label">我的花费</span><div class="tl-big-money"><small>¥</small>'+cents(total())+'</div></span><span class="tl-summary-aside"><span>查看账本'+icon('right')+'</span>'+esc(t.dates)+'</span>','tl-trip-summary','查看旅行账本')+'</article><div class="tl-section-heading"><h2>最近记下的</h2>'+button('ledger','全部 '+entries.length+' 笔'+icon('right'),'tl-text-link')+'</div>'+(entries.length?entries.slice(0,2).map(function(e){return expenseRow(e);}).join(''):empty())+'<div class="tl-section-heading"><h2>走过的日子</h2>'+button('trips','全部旅行'+icon('right'),'tl-text-link')+'</div><div class="tl-history">'+trips.filter(function(x){return x.id!==t.id;}).slice(0,2).map(function(x){return button('switch:'+x.id,'<div class="tl-history-photo tl-cover cover-'+x.cover+'"></div><h3>'+esc(x.title)+'</h3><p>'+esc(x.dates)+'</p>','tl-history-item');}).join('')+'</div></div></div>'+dock(d);
+  }
+  function ledgerHead(d){
+    const t=trip(),days=dayCount(),sum=total(d.scope);
+    return '<div class="tl-ledger-head"><div class="tl-trip-context"><div class="tl-mini-cover tl-cover cover-'+t.cover+'" role="img" aria-label="旅行封面"></div><div><h1>'+esc(t.title)+'</h1><p>'+esc(t.dates)+' · '+esc(t.location)+'</p></div></div>'+button('scope',(d.scope==='share'?'我的花费':'账单总额')+icon('down'),'tl-total-label','切换统计口径')+'<div class="tl-ledger-total"><small>¥</small>'+cents(sum)+'</div><div class="tl-meta-row"><span><b>'+list().length+'</b> 笔记录</span><i></i><span><b>'+days+'</b> 个记账日</span><i></i><span>日均 <b>¥'+cents(days?Math.round(sum/days):0)+'</b></span></div></div><div class="tl-tabs">'+button('ledger','账目','tl-tab'+(d.page==='ledger'?' active':''),'查看账目', ' aria-pressed="'+(d.page==='ledger')+'"')+button('insights','花费分析','tl-tab'+(d.page==='insights'?' active':''),'查看花费分析',' aria-pressed="'+(d.page==='insights')+'"')+'</div>';
+  }
+  function ledger(d){
+    const groups={};list().forEach(function(e){(groups[e.date]||(groups[e.date]=[])).push(e);});
+    return toolbar(d,'旅行账本')+'<div class="tl-scroll">'+ledgerHead(d)+'<div class="tl-ledger-list">'+(list().length?Object.keys(groups).sort().reverse().map(function(date){const title=date==='2026-09-05'?'今天':date==='2026-09-04'?'昨天':Number(date.slice(5,7))+'月'+Number(date.slice(8))+'日';return '<div class="tl-day-heading"><strong>'+title+'<span class="tl-date">'+(title==='今天'||title==='昨天'?'9月'+Number(date.slice(8))+'日':'')+'</span></strong><span>¥'+cents(total(d.scope,groups[date]))+'</span></div>'+groups[date].map(function(e){return expenseRow(e,d.scope);}).join('');}).join(''):empty())+'</div></div>'+dock(d);
+  }
+  function insights(d){
+    const sum=total(d.scope),byCategory={},byDay={};list().forEach(function(e){byCategory[e.category]=(byCategory[e.category]||0)+e[d.scope];byDay[e.date]=(byDay[e.date]||0)+e[d.scope];});
+    const sorted=Object.entries(byCategory).sort(function(a,b){return b[1]-a[1];}),peak=Math.max(1,...Object.values(byDay)),dates=Object.keys(byDay).sort();
+    return toolbar(d,'旅行回顾')+'<div class="tl-scroll">'+ledgerHead(d)+'<div class="tl-insight-content">'+(!list().length?empty():'<h2 class="tl-insight-intro">这趟旅行，<br><em>'+cat(sorted[0][0]).name+'</em>是花费的大头。</h2><p class="tl-insight-note">占'+(d.scope==='share'?'你的花费':'账单总额')+' '+Math.round(sorted[0][1]/sum*100)+'%，每一笔都有迹可循。</p>'+sorted.map(function(pair,i){return '<div class="tl-bar-row"><div class="tl-bar-caption"><span>'+cat(pair[0]).name+'</span><strong>¥'+cents(pair[1])+'</strong></div><div class="tl-bar-track"><div class="tl-bar-fill" style="width:'+(pair[1]/sum*100)+'%;opacity:'+(i?'.5':'1')+'"></div></div></div>';}).join('')+'<div class="tl-section-heading"><h2>每天的小花费</h2><span class="tl-label">人民币</span></div><div class="tl-trend">'+dates.map(function(date){return '<div class="tl-trend-day"><span>¥'+cents(byDay[date])+'</span><i class="'+(byDay[date]===peak?'top':'')+'" style="height:'+Math.max(5,byDay[date]/peak*78)+'px"></i></div>';}).join('')+'</div><div class="tl-trend-labels">'+dates.map(function(date){return '<span>'+Number(date.slice(5,7))+'/'+Number(date.slice(8))+'</span>';}).join('')+'</div>')+'</div></div>'+dock(d);
+  }
+  function entry(d){
+    const x=d.draft||newDraft(false);d.draft=x;
+    return '<div class="tl-toolbar tl-entry-toolbar">'+button('entry-back',icon('close'),'tl-icon-button','关闭记账')+'<span class="tl-toolbar-title">'+(x.id?'编辑账目':'记一笔')+'</span>'+'<span class="tl-entry-trip">'+esc(trip().title)+'</span>'+ '</div><div class="tl-entry-middle"><div class="tl-amount-area">'+button('currency',currencies[x.currency].name+' '+x.currency+icon('down'),'tl-currency-pill','选择消费币种')+'<div class="tl-amount-display"><span data-amount>'+displayInput(x.amountText)+'</span><span class="tl-cursor"></span></div><div class="tl-conversion" data-conversion></div><div class="tl-expression" data-expression></div></div><div class="tl-category-grid">'+categories.map(function(c){return button('category:'+c.id,'<span class="tl-choice-icon">'+icon(c.icon)+'</span><span>'+c.name+'</span>','tl-category-choice'+(x.category===c.id?' selected':''),c.name,' aria-pressed="'+(x.category===c.id)+'"');}).join('')+'</div><label class="tl-note-row">'+icon('note')+'<input class="tl-note-input" data-field="note" aria-label="消费备注" placeholder="这笔花在哪儿？（选填）" maxlength="80" value="'+esc(x.note)+'"></label><div class="tl-entry-options">'+button('date',icon('calendar')+(x.date==='2026-09-05'?'今天':Number(x.date.slice(5,7))+'月'+Number(x.date.slice(8))+'日'),'tl-chip','修改日期')+button('split',icon('people')+splitLabel(x.split),'tl-chip'+(x.split.mode!=='solo'?' selected':''),'分摊费用')+'</div></div><div class="tl-keyboard"><div class="tl-keys">'+['1','2','3','back','4','5','6','7','8','9','.','0','clear'].map(function(k,i){const utility=k==='back'||k==='clear';const style=i>=10?' style="grid-row:4;grid-column:'+(i-9)+'"':'';return button('key:'+k,k==='back'?icon('backspace'):k==='clear'?'清空':k,'tl-key'+(utility?' utility':''),k==='back'?'删除一位':k==='clear'?'清空金额':k,style);}).join('')+button('key:+','+','tl-key utility plus','金额连加')+button('key:=','=','tl-key utility equals','计算合计')+'</div>'+button('save','<span>'+(x.id?'保存修改':'保存这笔')+'</span><span class="tl-save-value"><span data-save-value></span>'+icon('check')+'</span>','tl-primary tl-save','保存账目')+'</div>';
+  }
+  function displayInput(text){const p=String(text).split('.');return Number(p[0]||0).toLocaleString('en-US')+(p.length>1?'.'+p[1]:'');}
+  function updateAmount(d){
+    if(d.page!=='entry')return;const x=d.draft,b=draftBase(x),share=draftShare(x);
+    const amountEl=d.el.querySelector('[data-amount]'),formatted=displayInput(x.amountText);
+    amountEl.textContent=formatted;
+    amountEl.parentElement.style.fontSize=formatted.length>8?Math.max(22,Math.min(42,(d.el.clientWidth-64)/(formatted.length*.6)))+'px':'';
+    d.el.querySelector('[data-conversion]').textContent=x.currency==='CNY'?'人民币 · '+(x.split.mode==='solo'?'全部由我承担':'我承担 ¥'+cents(share)):'≈ ¥'+cents(b)+' 人民币'+(x.split.mode==='solo'?'':' · 我承担 ¥'+cents(share));
+    d.el.querySelector('[data-expression]').textContent=x.parts.length?x.parts.join(' + ')+' + '+x.amountText:'';
+    d.el.querySelector('[data-save-value]').textContent='记入 ¥'+cents(share);
+    d.el.querySelector('[data-action="save"]').disabled=!(b>0&&Number.isSafeInteger(b)&&share>=0&&share<=b&&Number.isSafeInteger(share));
+    d.el.querySelector('[data-action="key:."]').disabled=currencies[x.currency].decimals===0;
+  }
+  function sheetHead(title,subtitle){return '<div class="tl-handle"></div><div class="tl-sheet-head"><h2>'+title+'</h2>'+button('close-sheet',icon('close'),'tl-icon-button','关闭弹层')+'</div>'+(subtitle?'<p class="tl-sheet-subtitle">'+subtitle+'</p>':'');}
+  function option(action,title,subtitle,selected,left){return button(action,(left||'')+'<span class="tl-option-main"><strong>'+title+'</strong>'+(subtitle?'<span>'+subtitle+'</span>':'')+'</span><span class="tl-radio"></span>','tl-option'+(selected?' selected':''),title,' aria-pressed="'+!!selected+'"');}
+  function sheet(d){
+    const x=d.draft;let content='';
+    if(d.sheet==='currency')content=sheetHead('用什么币种记？','这趟旅行会记住你的选择。')+Object.keys(currencies).map(function(code){const c=currencies[code];return option('currency:'+code,c.name+' · '+code,code==='CNY'?'账本统计使用人民币':'示例汇率：1 '+code+' ≈ '+(toBase(Math.pow(10,c.decimals),code)/100).toFixed(2)+' CNY',x.currency===code);}).join('');
+    else if(d.sheet==='split'){
+      const s=d.splitEdit,b=draftBase(x),share=s.mode==='equal'?Math.ceil(b/s.n):s.mode==='custom'?s.custom:b,valid=Number.isSafeInteger(share)&&share>=0&&share<=b;
+      content=sheetHead('这笔，我承担多少？','只记录你承担的费用，不计算同行人之间的欠款。')+option('split-mode:solo','全部由我承担','',s.mode==='solo')+option('split-mode:equal','大家均摊','人数包含自己',s.mode==='equal')+(s.mode==='equal'?'<div class="tl-steppers"><span class="tl-label">一共几个人</span><div class="tl-stepper">'+button('split-minus','−','','减少人数',s.n<=2?' disabled':'')+'<strong>'+s.n+'</strong>'+button('split-plus','+','','增加人数',s.n>=20?' disabled':'')+'</div></div>':'')+option('split-mode:custom','指定我的份额','其余部分由同行人承担',s.mode==='custom')+(s.mode==='custom'?'<label class="tl-field">我承担的金额（人民币）<input data-field="custom" inputmode="decimal" aria-label="我承担的金额，人民币" value="'+(s.customText||'')+'" placeholder="例如 32.00"></label>':'')+'<div class="tl-sheet-summary"><span class="tl-label">记入我的账本</span><strong data-split-preview>¥'+cents(valid?share:0)+'</strong></div><p class="tl-field-error" data-split-error>'+(valid?'':'请填写 0 至 '+cents(b)+' 元之间的金额')+'</p>'+button('split-confirm','确认份额','tl-primary',null,valid?'':' disabled');
+    }
+    else if(d.sheet==='date')content=sheetHead('记在哪一天？','补记也可以，按实际消费日期归入账本。')+'<label class="tl-field">消费日期<input type="date" data-field="date" aria-label="消费日期" value="'+x.date+'"></label>'+button('date-confirm','使用这个日期','tl-primary');
+    else if(d.sheet==='scope')content=sheetHead('统一显示口径','总额、日均、明细和图表会一起切换。')+option('scope:share','我的花费','只看自己承担的部分',d.scope==='share')+option('scope:base','账单总额','包含同行人承担的部分',d.scope==='base');
+    else if(d.sheet==='create')content=sheetHead('新的旅程，新的回忆','先起个名字，就可以记下第一笔。')+'<label class="tl-field">旅行名称<input data-field="trip-name" aria-label="旅行名称" placeholder="例如：秋天去杭州" maxlength="30"></label><label class="tl-field">常用消费币种<select data-field="trip-currency" aria-label="旅行常用币种" style="width:100%;padding:13px;border:1px solid var(--tl-line);border-radius:12px;background:var(--tl-bg);color:var(--tl-ink);margin-top:9px">'+Object.keys(currencies).map(function(c){return '<option value="'+c+'"'+(c==='CNY'?' selected':'')+'>'+currencies[c].name+' · '+c+'</option>';}).join('')+'</select></label>'+button('create-confirm','创建并记第一笔','tl-primary',null,' disabled');
+    else if(d.sheet==='trips')content=sheetHead('我的旅行','选择接下来要查看或记录的旅行。')+trips.map(function(t){return option('switch:'+t.id,esc(t.title),esc(t.dates),state.trip===t.id,'<span class="tl-mini-cover tl-cover cover-'+t.cover+'"></span>');}).join('')+button('create','新建一段旅行','tl-primary');
+    else if(d.sheet==='settings')content=sheetHead('偏好设置','旅行里的小习惯，由你决定。')+option('theme:light','晴天模式','明亮清楚，适合路上记录',state.appearance==='light',icon('sun'))+option('theme:dark','夜间模式','柔和暗色，适合睡前补记',state.appearance==='dark',icon('sun'))+'<div class="tl-sheet-summary"><span class="tl-label">账本统计币种</span><span>人民币 CNY</span></div>';
+    else if(d.sheet==='trip-menu')content=sheetHead(esc(trip().title),'这趟旅行的记录与回顾。')+option('ledger','查看全部账目','每一笔消费都能继续编辑',false,icon('book'))+option('insights','查看花费分析','分类与每天的花费',false,icon('chart'))+option('trips','切换旅行','把回忆放回各自的账本',false,icon('bag'));
+    else if(d.sheet==='discard')content=sheetHead('这笔还没有保存','离开后将清空本次输入。')+button('close-sheet','继续记账','tl-primary')+button('discard-confirm','放弃本次输入','tl-option');
+    return '<div class="tl-overlay" data-action="backdrop"><div class="tl-sheet" role="dialog" aria-modal="true" aria-label="'+(d.sheet==='split'?'设置个人份额':'旅行选项')+'">'+content+'</div></div>';
+  }
+  function render(d){
+    const old=d.el.querySelector('.tl-scroll'),scroll=old?old.scrollTop:0;
+    d.el.innerHTML='<div class="tl-phone">'+status()+(d.page==='home'?home(d):d.page==='ledger'?ledger(d):d.page==='insights'?insights(d):entry(d))+(d.sheet?sheet(d):'')+(state.toast?'<div class="tl-toast" role="status">'+icon('check')+'<span>'+esc(state.toast)+'</span>'+(state.undo?button('undo','撤销'):'' )+'</div>':'')+'</div>';
+    const next=d.el.querySelector('.tl-scroll');if(next)next.scrollTop=scroll;
+    updateAmount(d);
+    if(globalThis.lucide)lucide.createIcons({attrs:{width:22,height:22,'stroke-width':1.7,'aria-hidden':'true'}});
+  }
+  function renderAll(){root.dataset.theme=state.appearance;devices.forEach(render);}
+  function openEntry(d,e){
+    d.returnPage=d.page==='entry'?'ledger':d.page;d.page='entry';d.sheet=null;
+    if(e){const text=(e.minor/Math.pow(10,currencies[e.currency].decimals)).toFixed(currencies[e.currency].decimals);d.draft={id:e.id,amountText:text,currency:e.currency,category:e.category,note:e.note,date:e.date,split:Object.assign({custom:e.share,customText:cents(e.share).replace(/,/g,'')},e.split),pending:0,parts:[],fresh:true,preservedBase:e.base,originalAmount:text,originalCurrency:e.currency};}
+    else d.draft=newDraft(false);
+    render(d);
+  }
+  function showSheet(d,name){d.sheetFocus=document.activeElement;d.sheet=name;if(name==='split'){d.splitEdit=Object.assign({},d.draft.split);if(d.splitEdit.mode==='custom')d.splitEdit.customText=(d.splitEdit.custom/100).toFixed(2);}
+    render(d);const close=d.el.querySelector('[data-action="close-sheet"]');if(close)close.focus({preventScroll:true});
+  }
+  let toastTimer;
+  function toast(message,undo){state.toast=message;state.undo=undo||null;clearTimeout(toastTimer);renderAll();toastTimer=setTimeout(function(){state.toast=null;state.undo=null;root.querySelectorAll('.tl-toast').forEach(function(el){el.remove();});},5000);}
+  function key(d,k){
+    const x=d.draft;x.preservedBase=null;
+    if(k==='clear'){x.amountText='0';x.pending=0;x.parts=[];x.fresh=true;}
+    else if(k==='back'){x.amountText=x.amountText.length>1?x.amountText.slice(0,-1):'0';x.fresh=false;}
+    else if(k==='+'||k==='='){
+      const m=toMinor(x.amountText,x.currency);
+      if(k==='+'){x.pending+=m;x.parts.push(x.amountText);x.amountText='0';x.fresh=true;}
+      else{x.amountText=((x.pending+m)/Math.pow(10,currencies[x.currency].decimals)).toFixed(currencies[x.currency].decimals);x.pending=0;x.parts=[];x.fresh=true;}
+    }else if(k==='.'){if(currencies[x.currency].decimals&&x.amountText.indexOf('.')<0){x.amountText+='.';x.fresh=false;}}
+    else{
+      if(x.fresh){x.amountText='0';x.fresh=false;}
+      const p=x.amountText.split('.');
+      if(p.length>1&&p[1].length>=currencies[x.currency].decimals)return;
+      if(p[0].length>=8&&p.length===1&&x.amountText!=='0')return;
+      x.amountText=x.amountText==='0'?k:x.amountText+k;
+    }
+    updateAmount(d);
+  }
+  function save(d){
+    const x=d.draft,base=draftBase(x),share=draftShare(x);
+    if(!(base>0&&Number.isSafeInteger(base)&&Number.isSafeInteger(share)&&share>=0&&share<=base))return;
+    const oldIndex=data.findIndex(function(e){return e.id===x.id;}),old=oldIndex>=0?JSON.parse(JSON.stringify(data[oldIndex])):null;
+    const e={id:x.id||state.nextId++,trip:state.trip,note:x.note.trim(),category:x.category,currency:x.currency,minor:toMinor(x.amountText,x.currency)+x.pending,base:base,share:share,date:x.date,time:old?old.time:'16:20',split:JSON.parse(JSON.stringify(x.split))};
+    if(oldIndex>=0)data[oldIndex]=e;else data.push(e);
+    trip().currency=x.currency;trip().lastCategory=x.category;d.page='ledger';d.sheet=null;d.draft=null;
+    toast((old?'已更新':'已记下')+' · 我的花费 ¥'+cents(share),function(){const i=data.findIndex(function(v){return v.id===e.id;});if(i>=0){if(old)data[i]=old;else data.splice(i,1);}});
+  }
+  function action(d,raw,target){
+    const p=raw.split(':'),a=p[0],value=p.slice(1).join(':');
+    if(a==='backdrop'){if(target.classList.contains('tl-overlay')){d.sheet=null;render(d);}return;}
+    if(a==='key'){key(d,value);return;}
+    if(a==='save'){save(d);return;}
+    if(a==='entry'){openEntry(d);return;}
+    if(a==='edit'){const e=data.find(function(v){return v.id===Number(value);});if(e)openEntry(d,e);return;}
+    if(a==='home'||a==='ledger'||a==='insights'){d.page=a;d.sheet=null;render(d);const sc=d.el.querySelector('.tl-scroll');if(sc)sc.scrollTop=0;return;}
+    if(a==='entry-back'){if(toMinor(d.draft.amountText,d.draft.currency)>0||d.draft.note){showSheet(d,'discard');}else{d.page=d.returnPage;render(d);}return;}
+    if(a==='discard-confirm'){d.page=d.returnPage;d.sheet=null;d.draft=null;render(d);return;}
+    if(a==='close-sheet'){const name=d.sheet;d.sheet=null;render(d);const map={currency:'currency',split:'split',date:'date',scope:'scope',settings:'settings',create:'create',trips:'trips'};const focus=d.el.querySelector('[data-action="'+(map[name]||'trip-menu')+'"]');if(focus)focus.focus({preventScroll:true});return;}
+    if(a==='category'){d.draft.category=value;d.el.querySelectorAll('[data-action^="category:"]').forEach(function(el){const yes=el.dataset.action==='category:'+value;el.classList.toggle('selected',yes);el.setAttribute('aria-pressed',String(yes));});return;}
+    if(a==='currency'&&value){const old=d.draft.currency;d.draft.currency=value;d.draft.amountText=(toMinor(d.draft.amountText,old)/Math.pow(10,currencies[old].decimals)).toFixed(currencies[value].decimals);d.draft.pending=0;d.draft.parts=[];d.draft.preservedBase=null;d.sheet=null;render(d);return;}
+    if(a==='split-mode'){d.splitEdit.mode=value;if(value==='custom'&&!d.splitEdit.customText){d.splitEdit.custom=draftShare(d.draft);d.splitEdit.customText=(d.splitEdit.custom/100).toFixed(2);}render(d);return;}
+    if(a==='split-minus'||a==='split-plus'){d.splitEdit.n=Math.max(2,Math.min(20,d.splitEdit.n+(a==='split-plus'?1:-1)));render(d);return;}
+    if(a==='split-confirm'){d.draft.split=Object.assign({},d.splitEdit);d.sheet=null;render(d);return;}
+    if(a==='date-confirm'){const input=d.el.querySelector('[data-field="date"]');if(input&&input.value){d.draft.date=input.value;d.sheet=null;render(d);}return;}
+    if(a==='scope'&&value){d.scope=value;d.sheet=null;render(d);return;}
+    if(a==='switch'){state.trip=Number(value);devices.forEach(function(v){v.sheet=null;if(v.page==='entry'){v.draft=newDraft(false);v.returnPage='ledger';}else v.page=v.index===0?'home':'ledger';});renderAll();return;}
+    if(a==='create-confirm'){
+      const input=d.el.querySelector('[data-field="trip-name"]'),name=input.value.trim();if(!name)return;
+      const code=d.el.querySelector('[data-field="trip-currency"]').value,t={id:Math.max(...trips.map(function(v){return v.id;}))+1,title:name,location:'新的风景，慢慢记录',dates:'从今天开始',cover:1,currency:code,lastCategory:'meal'};
+      trips.push(t);state.trip=t.id;devices.forEach(function(v){v.sheet=null;v.draft=null;v.page=v.index===0?'home':'ledger';});openEntry(d);renderAll();return;
+    }
+    if(a==='theme'){state.appearance=value;renderAll();return;}
+    if(a==='undo'){if(state.undo)state.undo();state.toast=null;state.undo=null;clearTimeout(toastTimer);renderAll();return;}
+    if(['currency','split','date','scope','create','trips','settings','trip-menu'].includes(a)){showSheet(d,a);}
+  }
+  root.addEventListener('click',function(e){const hit=e.target.closest('[data-action]'),el=e.target.closest('[data-device]');if(!hit||!el)return;const d=devices[Number(el.dataset.device)];if(hit.disabled)return;action(d,hit.dataset.action,hit);});
+  root.addEventListener('input',function(e){const el=e.target.closest('[data-device]');if(!el)return;const d=devices[Number(el.dataset.device)],field=e.target.dataset.field;
+    if(field==='note')d.draft.note=e.target.value;
+    if(field==='trip-name'){d.el.querySelector('[data-action="create-confirm"]').disabled=!e.target.value.trim();}
+    if(field==='custom'){
+      const text=e.target.value,b=draftBase(d.draft),validFormat=/^\d+(\.\d{0,2})?$/.test(text);
+      d.splitEdit.customText=text;d.splitEdit.custom=validFormat?toMinor(text,'CNY'):NaN;
+      const valid=validFormat&&d.splitEdit.custom>=0&&d.splitEdit.custom<=b;
+      d.el.querySelector('[data-split-preview]').textContent=valid?'¥'+cents(d.splitEdit.custom):'—';
+      d.el.querySelector('[data-split-error]').textContent=valid?'':text===''?'填写你承担的金额即可':'请填写 0 至 '+cents(b)+' 元之间的金额';
+      d.el.querySelector('[data-action="split-confirm"]').disabled=!valid;
+    }
+  });
+  root.addEventListener('keydown',function(e){const el=e.target.closest('[data-device]');if(!el)return;const d=devices[Number(el.dataset.device)];
+    if(e.key==='Escape'){e.preventDefault();if(d.sheet){d.sheet=null;render(d);}else if(d.page==='entry')action(d,'entry-back',e.target);return;}
+    if(d.sheet&&e.key==='Tab'){const focus=Array.from(d.el.querySelectorAll('.tl-sheet button:not(:disabled),.tl-sheet input,.tl-sheet select'));if(!focus.length)return;const first=focus[0],last=focus[focus.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}return;}
+    if(d.page==='entry'&&!d.sheet&&!['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)){if(/^\d$/.test(e.key)||['.','+','='].includes(e.key)){e.preventDefault();key(d,e.key);}else if(e.key==='Backspace'){e.preventDefault();key(d,'back');}else if(e.key==='Enter'){e.preventDefault();save(d);}}
+  });
+  renderAll();
+  if(globalThis.Tweak){const tweaks={theme:'light',accent:'#cd3040',rounding:22};const tweak=new Tweak({container:root,onChange:function(){state.appearance=tweaks.theme;root.style.setProperty('--tl-accent',tweaks.accent);root.style.setProperty('--tl-radius',tweaks.rounding+'px');renderAll();}});tweak.addSelect(tweaks,'theme',{label:'日间 / 夜间',options:[{label:'晴天',value:'light'},{label:'夜间',value:'dark'}]});tweak.addColorPicker(tweaks,'accent',{label:'强调色',reference:'--tl-accent'});tweak.addSlider(tweaks,'rounding',{label:'封面圆角',min:12,max:28,unit:'px'});}
+})();
+</script>

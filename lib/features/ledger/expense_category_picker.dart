@@ -8,6 +8,7 @@ import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/models.dart';
 import '../../shared/app_icon.dart';
+import '../../shared/category_icon.dart';
 import '../../ui/foundation/travel_tokens.dart';
 
 class ExpenseCategoryPicker extends ConsumerWidget {
@@ -42,13 +43,15 @@ class ExpenseCategoryPicker extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        GridView.count(
-          crossAxisCount: 4,
+        GridView(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: TravelSpacing.xs,
-          crossAxisSpacing: TravelSpacing.xs,
-          mainAxisExtent: 88,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 4,
+            mainAxisSpacing: TravelSpacing.xs,
+            crossAxisSpacing: TravelSpacing.xs,
+            mainAxisExtent: 88,
+          ),
           children: [
             for (final top in tops)
               _CategoryButton(
@@ -94,9 +97,6 @@ class _CategoryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = appColors(context);
-    final rawColor = category.color.isEmpty
-        ? colors.ink3
-        : mutedCategory(colorFromHex(category.color));
     final disableAnimations =
         MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
@@ -120,9 +120,7 @@ class _CategoryButton extends StatelessWidget {
               width: TravelTouch.minimum,
               height: TravelTouch.minimum,
               decoration: BoxDecoration(
-                color: selected
-                    ? colors.accentSoft
-                    : rawColor.withValues(alpha: 0.13),
+                color: selected ? colors.accentSoft : colors.surface2,
                 borderRadius: BorderRadius.circular(TravelRadii.tile),
                 border: Border.all(
                   color: selected ? colors.accent : colors.line,
@@ -130,7 +128,11 @@ class _CategoryButton extends StatelessWidget {
                 ),
               ),
               alignment: Alignment.center,
-              child: AppIcon(emoji: category.icon, size: 25),
+              child: CategoryIcon(
+                category: category,
+                size: 25,
+                selected: selected,
+              ),
             ),
             const SizedBox(height: TravelSpacing.xxs),
             Text(

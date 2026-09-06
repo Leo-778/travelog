@@ -18,7 +18,7 @@ class ExpenseKeypad extends StatelessWidget {
     required this.canAccumulate,
     required this.canSave,
     required this.saving,
-    this.saveLabel = '记下',
+    this.saveLabel = '保存这笔',
   });
 
   final ValueChanged<String> onDigit;
@@ -160,20 +160,19 @@ class _KeySurface extends StatelessWidget {
     final colors = appColors(context);
     final disableAnimations =
         MediaQuery.maybeOf(context)?.disableAnimations ?? false;
-    final background = prominent
+    final background = prominent && enabled
         ? colors.accentStrong
         : enabled
         ? colors.surface2
         : colors.surface2.withValues(alpha: 0.52);
-    final foreground = prominent
+    final foreground = prominent && enabled
         ? Theme.of(context).colorScheme.onPrimary
         : enabled
         ? colors.ink
         : colors.ink3;
-    final borderColor = prominent ? colors.accentStrong : colors.line;
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(TravelRadii.control),
-      side: BorderSide(color: borderColor),
+      side: BorderSide.none,
     );
 
     return Semantics(

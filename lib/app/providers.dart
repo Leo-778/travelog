@@ -4,6 +4,7 @@ library;
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/material.dart' show ThemeMode;
 
 import '../core/currencies.dart';
 import '../core/models.dart';
@@ -31,7 +32,8 @@ final rateResolverProvider = Provider<RateResolver>(
 // ---------- 仓储实现（由 main() 注入：原生用 SQLite，Web 用内存） ----------
 
 final tripRepositoryProvider = Provider<TripRepository>(
-  (ref) => throw UnimplementedError('tripRepositoryProvider must be overridden'),
+  (ref) =>
+      throw UnimplementedError('tripRepositoryProvider must be overridden'),
 );
 final expenseRepositoryProvider = Provider<ExpenseRepository>(
   (ref) =>
@@ -43,7 +45,8 @@ final categoryRepositoryProvider = Provider<CategoryRepository>(
 );
 final exchangeRateRepositoryProvider = Provider<ExchangeRateRepository>(
   (ref) => throw UnimplementedError(
-      'exchangeRateRepositoryProvider must be overridden'),
+    'exchangeRateRepositoryProvider must be overridden',
+  ),
 );
 
 // ---------- 页面数据 ----------
@@ -78,8 +81,9 @@ final tripRatesProvider = FutureProvider.family<List<ExchangeRate>, int>(
 final lastCategoryIdProvider = StateProvider<int?>((ref) => null);
 
 /// 启用的币种列表（设置页可增删；main() 从偏好存储恢复）。
-final enabledCurrenciesProvider =
-    StateProvider<List<String>>((ref) => defaultEnabledCurrencies);
+final enabledCurrenciesProvider = StateProvider<List<String>>(
+  (ref) => defaultEnabledCurrencies,
+);
 
 /// 保存启用的币种列表并持久化。
 Future<void> saveEnabledCurrencies(WidgetRef ref, List<String> codes) async {
@@ -100,4 +104,17 @@ Future<void> saveDefaultCurrency(WidgetRef ref, String code) async {
 Future<void> rememberCategory(WidgetRef ref, int categoryId) async {
   ref.read(lastCategoryIdProvider.notifier).state = categoryId;
   await writeLastCategoryId(categoryId);
+}
+
+/// 当前旅行是显式选择的进行中旅行，浏览历史不会改变它。
+final activeTripIdProvider = StateProvider<int?>((ref) => null);
+Future<void> rememberActiveTrip(WidgetRef ref, int? id) async {
+  ref.read(activeTripIdProvider.notifier).state = id;
+  await writeString('active_trip_id', id?.toString() ?? '');
+}
+
+final appearanceProvider = StateProvider<ThemeMode>((ref) => ThemeMode.system);
+Future<void> saveAppearance(WidgetRef ref, ThemeMode mode) async {
+  ref.read(appearanceProvider.notifier).state = mode;
+  await writeString('appearance', mode.name);
 }

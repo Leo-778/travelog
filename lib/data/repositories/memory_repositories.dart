@@ -44,24 +44,28 @@ class MemoryStore {
     var order = 0;
     for (final spec in presetCategories) {
       final parentId = nextCategoryId();
-      categories.add(Category(
-        id: parentId,
-        name: spec.name,
-        icon: spec.icon,
-        color: spec.color,
-        isSystem: true,
-        orderIndex: order++,
-      ));
-      for (var i = 0; i < spec.children.length; i++) {
-        categories.add(Category(
-          id: nextCategoryId(),
-          parentId: parentId,
-          name: spec.children[i],
-          icon: presetSubIcon(spec.children[i]),
+      categories.add(
+        Category(
+          id: parentId,
+          name: spec.name,
+          icon: spec.icon,
           color: spec.color,
           isSystem: true,
-          orderIndex: i,
-        ));
+          orderIndex: order++,
+        ),
+      );
+      for (var i = 0; i < spec.children.length; i++) {
+        categories.add(
+          Category(
+            id: nextCategoryId(),
+            parentId: parentId,
+            name: spec.children[i],
+            icon: presetSubIcon(spec.children[i]),
+            color: spec.color,
+            isSystem: true,
+            orderIndex: i,
+          ),
+        );
       }
     }
   }
@@ -74,15 +78,17 @@ class MemoryTripRepository implements TripRepository {
 
   @override
   Future<List<Trip>> getAll({bool includeArchived = true}) async {
-    final list = store.trips
-        .where((t) => includeArchived || !t.isArchived)
-        .toList()
-      ..sort((a, b) {
-        // 最近修改的在前（与 SQL updated_at DESC, id DESC 一致）
-        final byTime = (b.updatedAt ?? DateTime.fromMillisecondsSinceEpoch(0))
-            .compareTo(a.updatedAt ?? DateTime.fromMillisecondsSinceEpoch(0));
-        return byTime != 0 ? byTime : b.id.compareTo(a.id);
-      });
+    final list =
+        store.trips.where((t) => includeArchived || !t.isArchived).toList()
+          ..sort((a, b) {
+            // 最近修改的在前（与 SQL updated_at DESC, id DESC 一致）
+            final byTime =
+                (b.updatedAt ?? DateTime.fromMillisecondsSinceEpoch(0))
+                    .compareTo(
+                      a.updatedAt ?? DateTime.fromMillisecondsSinceEpoch(0),
+                    );
+            return byTime != 0 ? byTime : b.id.compareTo(a.id);
+          });
     return list;
   }
 
@@ -97,17 +103,20 @@ class MemoryTripRepository implements TripRepository {
   @override
   Future<int> create(Trip trip) async {
     final id = store.nextTripId();
-    store.trips.add(Trip(
-      id: id,
-      title: trip.title,
-      destination: trip.destination,
-      startDate: trip.startDate,
-      endDate: trip.endDate,
-      baseCurrency: trip.baseCurrency,
-      memberCount: trip.memberCount,
-      isArchived: trip.isArchived,
-      updatedAt: DateTime.now().toUtc(),
-    ));
+    store.trips.add(
+      Trip(
+        id: id,
+        title: trip.title,
+        destination: trip.destination,
+        startDate: trip.startDate,
+        endDate: trip.endDate,
+        baseCurrency: trip.baseCurrency,
+        entryCurrency: trip.entryCurrency,
+        memberCount: trip.memberCount,
+        isArchived: trip.isArchived,
+        updatedAt: DateTime.now().toUtc(),
+      ),
+    );
     return id;
   }
 
@@ -123,16 +132,20 @@ class MemoryTripRepository implements TripRepository {
   Future<void> setArchived(int id, bool value) async {
     final i = store.trips.indexWhere((t) => t.id == id);
     if (i >= 0) {
-      store.trips[i] = store.trips[i]
-          .copyWith(isArchived: value, updatedAt: DateTime.now().toUtc());
+      store.trips[i] = store.trips[i].copyWith(
+        isArchived: value,
+        updatedAt: DateTime.now().toUtc(),
+      );
     }
   }
 
   @override
   Future<void> delete(int id) async {
     store.trips.removeWhere((t) => t.id == id);
-    final expenseIds =
-        store.expenses.where((e) => e.tripId == id).map((e) => e.id).toSet();
+    final expenseIds = store.expenses
+        .where((e) => e.tripId == id)
+        .map((e) => e.id)
+        .toSet();
     store.expenses.removeWhere((e) => e.tripId == id);
     store.splits.removeWhere((s) => expenseIds.contains(s.expenseId));
     store.rates.removeWhere((r) => r.tripId == id);
@@ -169,13 +182,15 @@ class MemoryExpenseRepository implements ExpenseRepository {
     final id = store.nextExpenseId();
     store.expenses.add(_withId(expense, id));
     for (final s in splits) {
-      store.splits.add(ExpenseSplit(
-        id: store.nextSplitId(),
-        expenseId: id,
-        memberName: s.memberName,
-        shareMinor: s.shareMinor,
-        isMe: s.isMe,
-      ));
+      store.splits.add(
+        ExpenseSplit(
+          id: store.nextSplitId(),
+          expenseId: id,
+          memberName: s.memberName,
+          shareMinor: s.shareMinor,
+          isMe: s.isMe,
+        ),
+      );
     }
     store.touchTrip(expense.tripId);
     return id;
@@ -187,13 +202,15 @@ class MemoryExpenseRepository implements ExpenseRepository {
     if (i >= 0) store.expenses[i] = expense;
     store.splits.removeWhere((s) => s.expenseId == expense.id);
     for (final s in splits) {
-      store.splits.add(ExpenseSplit(
-        id: store.nextSplitId(),
-        expenseId: expense.id,
-        memberName: s.memberName,
-        shareMinor: s.shareMinor,
-        isMe: s.isMe,
-      ));
+      store.splits.add(
+        ExpenseSplit(
+          id: store.nextSplitId(),
+          expenseId: expense.id,
+          memberName: s.memberName,
+          shareMinor: s.shareMinor,
+          isMe: s.isMe,
+        ),
+      );
     }
     store.touchTrip(expense.tripId);
   }
@@ -221,19 +238,19 @@ class MemoryExpenseRepository implements ExpenseRepository {
   }
 
   Expense _withId(Expense e, int id) => Expense(
-        id: id,
-        tripId: e.tripId,
-        categoryId: e.categoryId,
-        amountMinor: e.amountMinor,
-        currency: e.currency,
-        exchangeRate: e.exchangeRate,
-        totalBaseMinor: e.totalBaseMinor,
-        myShareMinor: e.myShareMinor,
-        splitMode: e.splitMode,
-        occurredAtUtc: e.occurredAtUtc,
-        note: e.note,
-        tzOffsetMinutes: e.tzOffsetMinutes,
-      );
+    id: id,
+    tripId: e.tripId,
+    categoryId: e.categoryId,
+    amountMinor: e.amountMinor,
+    currency: e.currency,
+    exchangeRate: e.exchangeRate,
+    totalBaseMinor: e.totalBaseMinor,
+    myShareMinor: e.myShareMinor,
+    splitMode: e.splitMode,
+    occurredAtUtc: e.occurredAtUtc,
+    note: e.note,
+    tzOffsetMinutes: e.tzOffsetMinutes,
+  );
 }
 
 class MemoryCategoryRepository implements CategoryRepository {
@@ -243,13 +260,12 @@ class MemoryCategoryRepository implements CategoryRepository {
 
   @override
   Future<List<Category>> getAll({bool includeHidden = false}) async {
-    final list = store.categories
-        .where((c) => includeHidden || !c.isHidden)
-        .toList()
-      ..sort((a, b) {
-        final byOrder = a.orderIndex.compareTo(b.orderIndex);
-        return byOrder != 0 ? byOrder : a.id.compareTo(b.id);
-      });
+    final list =
+        store.categories.where((c) => includeHidden || !c.isHidden).toList()
+          ..sort((a, b) {
+            final byOrder = a.orderIndex.compareTo(b.orderIndex);
+            return byOrder != 0 ? byOrder : a.id.compareTo(b.id);
+          });
     return list;
   }
 
@@ -260,28 +276,44 @@ class MemoryCategoryRepository implements CategoryRepository {
   }
 
   @override
-  Future<int> addTop(String name, String icon,
-      {String color = '#64748B'}) async {
+  Future<int> addTop(
+    String name,
+    String icon, {
+    String color = '#64748B',
+  }) async {
     final maxOrder = store.categories
         .where((c) => c.parentId == null)
         .fold<int>(0, (m, c) => c.orderIndex > m ? c.orderIndex : m);
     final id = store.nextCategoryId();
-    store.categories.add(Category(
-      id: id,
-      name: name,
-      icon: icon,
-      color: color,
-      orderIndex: maxOrder + 1,
-    ));
+    store.categories.add(
+      Category(
+        id: id,
+        name: name,
+        icon: icon,
+        color: color,
+        orderIndex: maxOrder + 1,
+      ),
+    );
     return id;
   }
 
   @override
-  Future<int> addChild(int parentId, String name,
-      {String icon = '', String color = ''}) async {
+  Future<int> addChild(
+    int parentId,
+    String name, {
+    String icon = '',
+    String color = '',
+  }) async {
     final id = store.nextCategoryId();
     store.categories.add(
-        Category(id: id, parentId: parentId, name: name, icon: icon, color: color));
+      Category(
+        id: id,
+        parentId: parentId,
+        name: name,
+        icon: icon,
+        color: color,
+      ),
+    );
     return id;
   }
 
@@ -332,7 +364,8 @@ class MemoryCategoryRepository implements CategoryRepository {
     if (target == null || target.isSystem) return false;
     final ids = <int>{id};
     ids.addAll(
-        store.categories.where((c) => c.parentId == id).map((c) => c.id));
+      store.categories.where((c) => c.parentId == id).map((c) => c.id),
+    );
     if (store.expenses.any((e) => ids.contains(e.categoryId))) return false;
     store.categories.removeWhere((c) => ids.contains(c.id));
     return true;
@@ -359,8 +392,9 @@ class MemoryExchangeRateRepository implements ExchangeRateRepository {
 
   @override
   Future<void> upsert(int tripId, String currency, double rate) async {
-    final i = store.rates
-        .indexWhere((r) => r.tripId == tripId && r.currency == currency);
+    final i = store.rates.indexWhere(
+      (r) => r.tripId == tripId && r.currency == currency,
+    );
     if (i >= 0) {
       store.rates[i] = ExchangeRate(
         id: store.rates[i].id,
@@ -369,12 +403,14 @@ class MemoryExchangeRateRepository implements ExchangeRateRepository {
         rate: rate,
       );
     } else {
-      store.rates.add(ExchangeRate(
-        id: store.nextRateId(),
-        tripId: tripId,
-        currency: currency,
-        rate: rate,
-      ));
+      store.rates.add(
+        ExchangeRate(
+          id: store.nextRateId(),
+          tripId: tripId,
+          currency: currency,
+          rate: rate,
+        ),
+      );
     }
   }
 

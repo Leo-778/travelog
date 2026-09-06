@@ -2,7 +2,7 @@ name: travelog
 description: "旅账 — 一次旅行，一本独立的账。Local-first travel expense tracker."
 publish_to: 'none'
 # 版本规范：小更新 patch+1（0.1.4 → 0.1.5）；加功能 minor+1；大版本 UI 重构 minor+1；构建号每次发布+1。
-version: 0.2.0+14
+version: 0.3.0+15
 
 environment:
   sdk: ^3.10.4
@@ -52,6 +52,11 @@ dependency_overrides:
 
 flutter:
   uses-material-design: true
+  fonts:
+    - family: Travelog Sans
+      fonts:
+        - asset: assets/fonts/NotoSansSC-Variable.ttf
   assets:
     - assets/icons/
     - assets/fonts/
+    - assets/travel/travel-covers.webp

@@ -1,7 +1,7 @@
-/// 旅账设计 token 体系（方向契约 v3 · 旅途编辑部）。
+/// 旅账设计 token 体系（方向契约 v3 · 旅行中心）。
 ///
-/// - 暖纸色承载旅行温度，数据与操作保持克制
-/// - 系统字体 + 等宽数字，禁止用特殊字体制造旅行感
+/// - 照片承载旅行记忆，数据与操作保持克制
+/// - 自托管 Noto Sans SC + 等宽数字，以清晰可读为先
 /// - 所有页面通过 [AppColors] 取色，禁止硬编码 Colors.white/grey
 library;
 
@@ -24,7 +24,7 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.accentSoft,
   });
 
-  /// 页面底色（暖白纸 / 暖炭黑）
+  /// 页面底色（白 / 炭黑）
   final Color paper;
 
   /// 面板/输入承载面
@@ -45,7 +45,7 @@ class AppColors extends ThemeExtension<AppColors> {
   /// 发丝分隔线
   final Color line;
 
-  /// 强调色：标记/选中/状态（橙点、今天、新账高亮）
+  /// 强调色：标记/选中/状态（珊瑚红、今天、新账高亮）
   final Color accent;
 
   /// 强强调色：主按钮底（保证白字 AA）
@@ -55,29 +55,29 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color accentSoft;
 
   static const light = AppColors(
-    paper: Color(0xFFF5F6F8),
+    paper: Color(0xFFFFFFFF),
     surface: Color(0xFFFFFFFF),
-    surface2: Color(0xFFEAEDF1),
-    ink: Color(0xFF181A1D),
-    ink2: Color(0xFF4B515A),
-    ink3: Color(0xFF6B7280),
-    line: Color(0xFFDDE1E6),
-    accent: Color(0xFFD85A2A),
-    accentStrong: Color(0xFFB83C0B),
-    accentSoft: Color(0xFFFFE4D4),
+    surface2: Color(0xFFF2F4F6),
+    ink: Color(0xFF20252C),
+    ink2: Color(0xFF525A65),
+    ink3: Color(0xFF626973),
+    line: Color(0xFFECEEF1),
+    accent: Color(0xFFCD3040),
+    accentStrong: Color(0xFFCD3040),
+    accentSoft: Color(0xFFFFF0F1),
   );
 
   static const dark = AppColors(
-    paper: Color(0xFF171410),
-    surface: Color(0xFF211D18),
-    surface2: Color(0xFF2B251F),
-    ink: Color(0xFFF4EDE5),
-    ink2: Color(0xFFD0C5B9),
-    ink3: Color(0xFFABA095),
-    line: Color(0xFF3A332C),
-    accent: Color(0xFFFF8A55),
-    accentStrong: Color(0xFFD95A22),
-    accentSoft: Color(0xFF3C2419),
+    paper: Color(0xFF15181D),
+    surface: Color(0xFF1C2026),
+    surface2: Color(0xFF292E36),
+    ink: Color(0xFFF2F3F5),
+    ink2: Color(0xFFD4D7DD),
+    ink3: Color(0xFFA9AEB8),
+    line: Color(0xFF30353E),
+    accent: Color(0xFFF87980),
+    accentStrong: Color(0xFFF87980),
+    accentSoft: Color(0xFF392429),
   );
 
   @override
@@ -158,9 +158,9 @@ ThemeData buildAppTheme(Brightness brightness) {
         brightness: brightness,
       ).copyWith(
         primary: a.accentStrong,
-        onPrimary: dark ? const Color(0xFF1B120E) : Colors.white,
+        onPrimary: dark ? const Color(0xFF25191B) : Colors.white,
         secondary: a.accent,
-        onSecondary: dark ? const Color(0xFF1B120E) : Colors.white,
+        onSecondary: dark ? const Color(0xFF25191B) : Colors.white,
         surface: a.surface,
         onSurface: a.ink,
         onSurfaceVariant: a.ink2,
@@ -174,26 +174,35 @@ ThemeData buildAppTheme(Brightness brightness) {
 
   final base = ThemeData(
     useMaterial3: true,
+    fontFamily: 'Travelog Sans',
     brightness: brightness,
     colorScheme: scheme,
+  );
+
+  // Noto Sans SC 的可变字体默认轴为细体，显式按角色给出字重，
+  // 避免 CanvasKit 与原生字体匹配器对默认轴的解释不同。
+  TextStyle? weighted(TextStyle? style) => style?.copyWith(
+    fontVariations: [
+      FontVariation('wght', (style.fontWeight?.value ?? 400).toDouble()),
+    ],
   );
 
   final textTheme = base.textTheme.copyWith(
     displayLarge: base.textTheme.displayLarge?.copyWith(
       fontSize: 46,
-      fontWeight: FontWeight.w800,
+      fontWeight: FontWeight.w700,
       letterSpacing: -1.2,
       color: a.ink,
     ),
     headlineLarge: base.textTheme.headlineLarge?.copyWith(
       fontSize: 34,
-      fontWeight: FontWeight.w800,
+      fontWeight: FontWeight.w700,
       letterSpacing: -0.8,
       color: a.ink,
     ),
     headlineMedium: base.textTheme.headlineMedium?.copyWith(
       fontSize: 28,
-      fontWeight: FontWeight.w800,
+      fontWeight: FontWeight.w700,
       color: a.ink,
     ),
     titleLarge: base.textTheme.titleLarge?.copyWith(
@@ -242,7 +251,23 @@ ThemeData buildAppTheme(Brightness brightness) {
 
   return base.copyWith(
     scaffoldBackgroundColor: a.paper,
-    textTheme: textTheme,
+    textTheme: TextTheme(
+      displayLarge: weighted(textTheme.displayLarge),
+      displayMedium: weighted(textTheme.displayMedium),
+      displaySmall: weighted(textTheme.displaySmall),
+      headlineLarge: weighted(textTheme.headlineLarge),
+      headlineMedium: weighted(textTheme.headlineMedium),
+      headlineSmall: weighted(textTheme.headlineSmall),
+      titleLarge: weighted(textTheme.titleLarge),
+      titleMedium: weighted(textTheme.titleMedium),
+      titleSmall: weighted(textTheme.titleSmall),
+      bodyLarge: weighted(textTheme.bodyLarge),
+      bodyMedium: weighted(textTheme.bodyMedium),
+      bodySmall: weighted(textTheme.bodySmall),
+      labelLarge: weighted(textTheme.labelLarge),
+      labelMedium: weighted(textTheme.labelMedium),
+      labelSmall: weighted(textTheme.labelSmall),
+    ),
     extensions: [a],
     appBarTheme: AppBarTheme(
       backgroundColor: Colors.transparent,
@@ -251,7 +276,7 @@ ThemeData buildAppTheme(Brightness brightness) {
       centerTitle: true,
       titleTextStyle: TextStyle(
         fontSize: 18,
-        fontWeight: FontWeight.w800,
+        fontWeight: FontWeight.w700,
         color: a.ink,
       ),
       iconTheme: IconThemeData(color: a.ink),
@@ -260,7 +285,7 @@ ThemeData buildAppTheme(Brightness brightness) {
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: a.accentStrong,
-        foregroundColor: dark ? const Color(0xFF1B120E) : Colors.white,
+        foregroundColor: dark ? const Color(0xFF25191B) : Colors.white,
         minimumSize: const Size(0, TravelTouch.minimum),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(TravelRadii.tile),
@@ -270,7 +295,7 @@ ThemeData buildAppTheme(Brightness brightness) {
     ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
       backgroundColor: a.accentStrong,
-      foregroundColor: dark ? const Color(0xFF1B120E) : Colors.white,
+      foregroundColor: dark ? const Color(0xFF25191B) : Colors.white,
       elevation: 0,
       focusElevation: 0,
       hoverElevation: 0,
@@ -280,7 +305,7 @@ ThemeData buildAppTheme(Brightness brightness) {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: a.surface,
+      fillColor: a.surface2,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       labelStyle: TextStyle(fontSize: 14, color: a.ink3),
       hintStyle: TextStyle(fontSize: 14, color: a.ink3),
@@ -357,7 +382,7 @@ ThemeData buildAppTheme(Brightness brightness) {
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: dark ? const Color(0xFF3A332C) : const Color(0xFF302A25),
+      backgroundColor: dark ? const Color(0xFF30353E) : const Color(0xFF302A25),
       contentTextStyle: const TextStyle(color: Colors.white, fontSize: 14),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(TravelRadii.tile),
